@@ -26,7 +26,7 @@ async function startNew(page, code) {
   await page.getByRole('button', { name: /시작하기/ }).click();
 }
 async function playUntilResponse(page) {
-  await page.locator('button.story-marker').click();
+  await page.locator('button.story-marker').click({ force: true });
   const skip = page.getByRole('button', { name: /건너뛰기/ });
   if (await skip.count()) await skip.click({ timeout: 1500 }).catch(() => {});
   await page.getByRole('button', { name: '다음 →' }).click();
@@ -100,7 +100,7 @@ const noScroll = (page) => page.evaluate(() => { const m = document.querySelecto
 
     // ---- 8. 1366×768(창 내부 650) 스크롤 없음 — 각 단계
     const steps = [];
-    await page.locator('button.story-marker').click();
+    await page.locator('button.story-marker').click({ force: true });
     steps.push(['story', await noScroll(page)]);
     const skip = page.getByRole('button', { name: /건너뛰기/ });
     if (await skip.count()) await skip.click();

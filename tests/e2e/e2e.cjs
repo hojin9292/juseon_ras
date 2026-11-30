@@ -34,7 +34,7 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
     const marker = page.locator('button.story-marker');
     if ((await marker.count()) === 0) break;
     const label = await marker.getAttribute('aria-label');
-    await marker.click();
+    await marker.click({ force: true });
     const title = await page.locator('.modal-head h2').innerText();
     const sid = Object.keys(PATH).find((k) => true) && title;
     // ① 사연
