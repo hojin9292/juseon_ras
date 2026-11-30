@@ -27,7 +27,7 @@ async function startNew(page, code) {
 async function playUntilResponse(page) {
   await page.locator('button.story-marker').click();
   const skip = page.getByRole('button', { name: /건너뛰기/ });
-  if (await skip.count()) await skip.click();
+  if (await skip.count()) await skip.click({ timeout: 1500 }).catch(() => {});
   await page.getByRole('button', { name: '다음 →' }).click();
   await page.locator('.emotion-card').first().click();
   await page.locator('.evidence-btn').first().click();

@@ -1,0 +1,398 @@
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { box, soft, oval, rod, between, group, paint, building, tree, shrub, bench, lantern, market, random, windowUnit, ROOFS } from './models.js';
+
+export const TILE = 2;
+const plane = new T.PlaneGeometry(TILE, TILE).rotateX(-Math.PI / 2);
+const dummy = new T.Object3D();
+const standard = {
+  grass: ['#a3ad78', '#a8b27b', '#9fa975', '#a5af7a'],
+  sand: ['#d8c19b', '#dfc9a5', '#d6c09a'],
+  road: ['#92988f', '#979b92', '#91968d'],
+};
+
+export function center(tile, city) {
+  return [(tile.x + .5 - city.width / 2) * TILE, (tile.y + .5 - city.height / 2) * TILE];
+}
+
+export function bake(parent) {
+  parent.updateMatrixWorld(true);
+  const batches = new Map();
+  parent.traverse((object) => {
+    if (!object.isMesh) return;
+    const { material, castShadow, receiveShadow } = object;
+    const key = [material.uuid, castShadow, receiveShadow].join();
+    if (!batches.has(key)) batches.set(key, { material, castShadow, receiveShadow, geometries: [] });
+    const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
+    geometry.applyMatrix4(object.matrixWorld);
+    batches.get(key).geometries.push(geometry);
+  });
+  const result = new T.Group();
+  for (const { material, castShadow, receiveShadow, geometries } of batches.values()) {
+    const mesh = new T.Mesh(mergeGeometries(geometries), material);
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = receiveShadow;
+    result.add(mesh);
+    for (const geometry of geometries) geometry.dispose();
+  }
+  return result;
+}
+
+export function disposeBaked(parent) {
+  parent.traverse((mesh) => { if (mesh.isMesh) mesh.geometry.dispose(); });
+}
+
+function tileInstances(tiles, material, height) {
+  const mesh = new T.InstancedMesh(plane, material, tiles.length);
+  for (let i = 0; i < tiles.length; i++) {
+    const [x, z, color] = tiles[i];
+    dummy.position.set(x, height, z);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+    if (color) mesh.setColorAt(i, new T.Color(color));
+  }
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function waterMaterial() {
+  return new T.ShaderMaterial({
+    uniforms: { time: { value: 0 } },
+    vertexShader: `
+      varying vec2 site;
+      void main() {
+        vec4 local = vec4(position, 1.);
+        #ifdef USE_INSTANCING
+          local = instanceMatrix * local;
+        #endif
+        site = (modelMatrix * local).xz;
+        gl_Position = projectionMatrix * modelViewMatrix * local;
+      }
+    `,
+    fragmentShader: `
+      uniform float time;
+      varying vec2 site;
+      float hash(vec2 x) { return fract(sin(dot(x,vec2(27.17,47.55)))*33791.39); }
+      float noise(vec2 x) {
+        vec2 i=floor(x), f=fract(x);
+        f=f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);
+      }
+      void main() {
+        float x=site.x, z=site.y;
+        float flow=noise(site*vec2(.65,2.3)-vec2(time*.14,0.));
+        float wave=sin(z*16.+x*.77+sin(x*.9)*1.08+time*.88);
+        float glint=smoothstep(.85,.997,wave)*smoothstep(.45,.84,flow);
+        float bank=smoothstep(.90,1.0,abs(z)/2.+sin(x*2.1+time)*.018)*smoothstep(.3,.74,noise(site*2.7));
+        vec3 base=mix(vec3(.055,.283,.277),vec3(.133,.427,.353),abs(sin(z*.69))*.55);
+        base+=.065*flow;
+        base=mix(base,vec3(.39,.70,.61),glint*.64+bank*.48);
+        gl_FragColor=vec4(base,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+export function bridgeSection(parent, x, z, index, total) {
+  const g = group(parent, x, 0, z);
+  const peak = (local) => .10 + Math.sin(Math.PI * (index + local) / total) * .27;
+  for (let i = 0; i < 10; i++) {
+    const f = (i + .5) / 10;
+    const h = peak(f);
+    const wood = ['#9d694d', '#b07b54', '#be8c60', '#a97450'][i % 4];
+    soft(g, wood, 0, h, (f - .5) * TILE, 1.91, .14, .207, .027);
+  }
+  for (const side of [-1, 1]) {
+    const x0 = side * .90;
+    for (const f of [.02, .50, .98]) {
+      soft(g, '#875945', x0, peak(f) + .23, (f - .5) * TILE, .13, .55, .13, .026);
+      soft(g, '#cd9664', x0, peak(f) + .52, (f - .5) * TILE, .185, .091, .185, .03);
+    }
+    for (const [a,b] of [[.02,.50],[.50,.98]]) {
+      between(g, '#af7555', [x0, peak(a) + .44, (a - .5) * TILE], [x0, peak(b) + .44, (b - .5) * TILE], .050);
+    }
+  }
+}
+
+export function terrain(city) {
+  const root = new T.Group();
+  const scenery = new T.Group();
+  const rng = random(512);
+  const surfaces = { ground: [], water: [] };
+  const grassDetails = [];
+  const { width, height, tiles } = city;
+  const at = (x, y) => x >= 0 && y >= 0 && x < width && y < height ? tiles[y * width + x] : null;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const type = at(x, y);
+      const [wx, wz] = center({x,y}, city);
+      const neighbors = [at(x,y-1), at(x+1,y), at(x,y+1), at(x-1,y)];
+      if (type === 'river' || type === 'bridge') {
+        surfaces.water.push([wx, wz]);
+        if (type === 'bridge') {
+          let first = y;
+          let end = y;
+          while (at(x, first - 1) === 'bridge') first--;
+          while (at(x, end + 1) === 'bridge') end++;
+          bridgeSection(scenery, wx, wz, y - first, end - first + 1);
+        }
+        continue;
+      }
+      const colors = standard[type] || standard.grass;
+      surfaces.ground.push([wx, wz, colors[Math.floor(rng() * colors.length)]]);
+      if (type === 'road') {
+        const vertical = neighbors[0] === 'road' || neighbors[0] === 'bridge' || neighbors[2] === 'road' || neighbors[2] === 'bridge';
+        const horizontal = neighbors[1] === 'road' || neighbors[3] === 'road';
+        if (!(vertical && horizontal)) {
+          const line = box(scenery, '#e6ddbd', wx, .012, wz, vertical ? .049 : .82, .021, vertical ? .82 : .049);
+          line.castShadow = false;
+        }
+        for (const [side, dx, dz] of [[0,0,-1],[1,1,0],[2,0,1],[3,-1,0]]) {
+          if (neighbors[side] === 'road' || neighbors[side] === 'bridge') continue;
+          const edge = box(scenery, '#cdc0a6', wx + dx*.94, .014, wz + dz*.94, dx ? .085 : TILE, .042, dz ? .085 : TILE);
+          edge.castShadow = false;
+        }
+      }
+      if (type === 'sand') {
+        for (const side of [-1, 1]) {
+          if (at(x, y + side) !== 'river') continue;
+          for (let i = 0; i < 3; i++) {
+            const stone = soft(scenery, ['#ad9980','#b4a286','#bda687'][i], wx + (i-1)*.65, -.025, wz + side*.94, .55, .23, .40, .07);
+            stone.rotation.y = rng() * .34 - .17;
+          }
+          if ((x + y) % 3 === 0) shrub(scenery, wx - .62, wz + side * .72, .36, true, x*20+y);
+          if ((x + y) % 5 === 0) lantern(scenery, wx + .73, wz - side * .73, .83);
+          if ((x + y) % 7 === 0) {
+            const seat = group(scenery, wx, 0, wz + side*.65);
+            seat.scale.setScalar(.57);
+            bench(seat, 0, 0, side > 0 ? 0 : Math.PI);
+          }
+        }
+      }
+      const isEdge = x === 0 || x === width - 1 || y === 0 || y === height - 1;
+      if (type === 'grass') {
+        const speckSeed = random(x*691+y*127+23);
+        for (let i = 0; i < 4; i++) {
+          grassDetails.push([wx + (speckSeed()-.5)*1.78, wz + (speckSeed()-.5)*1.78, .035+speckSeed()*.07]);
+        }
+      }
+      if (type === 'grass' && isEdge && (x * 7 + y * 3) % 4 === 0) {
+        const stepX = x === 0 ? -.83 : x === width - 1 ? .83 : -.65;
+        const stepZ = y === 0 ? -.78 : y === height - 1 ? .78 : -.66;
+        tree(scenery, wx + stepX, wz + stepZ, .48 + rng()*.19, ['green','pink','pine','yellow'][Math.floor(rng()*4)], x*23+y);
+      }
+    }
+  }
+  soft(scenery, '#8d8264', 0, -.412, 0, width*TILE + .07, .55, height*TILE + .07, .14);
+  root.add(tileInstances(surfaces.ground, paint('#ffffff'), .003));
+  const water = waterMaterial();
+  root.add(tileInstances(surfaces.water, water, -.129));
+  root.add(bake(scenery));
+  const flecks = new T.InstancedMesh(plane, paint('#aab083'), grassDetails.length);
+  for (const [index, [x,z,scale]] of grassDetails.entries()) {
+    dummy.position.set(x, .007, z);
+    dummy.scale.set(scale*1.3, 1, scale*.66);
+    dummy.updateMatrix();
+    flecks.setMatrixAt(index, dummy.matrix);
+  }
+  dummy.scale.setScalar(1);
+  root.add(flecks);
+  return { root, water, dispose: () => {
+    water.dispose();
+    disposeBaked(root.children[2]);
+    root.children[0].dispose();
+    root.children[1].dispose();
+    flecks.dispose();
+  } };
+}
+
+function tower(parent) {
+  const w = 1.53, d = 1.38, h = 2.65;
+  soft(parent, '#c3b89e', 0, .08, 0, 1.79, .16, 1.63, .06);
+  soft(parent, '#c6c5b4', 0, h/2+.15, 0, w, h, d, .07);
+  soft(parent, '#637f85', 0, h+.16, 0, 1.62, .19, 1.48, .04);
+  soft(parent, '#718b8b', .32, h+.29, -.19, .49, .24, .53, .045);
+  for (let floor = 0; floor < 4; floor++) {
+    const y = .48 + floor*.57;
+    const front = d/2 + .01;
+    soft(parent, '#ddd4b8', 0, y-.18, front, w+.02, .07, .15, .015);
+    for (const x of [-.47, 0, .47]) windowUnit(parent, x, y, front, .23, .25, '#8b938a');
+    for (const side of [-1, 1]) {
+      const wall = group(parent, side*(w/2+.01), 0, 0);
+      wall.rotation.y = side*Math.PI/2;
+      for (const x of [-.31, .31]) windowUnit(wall, x, y, .016, .23, .25, '#8b938a');
+    }
+  }
+  soft(parent, '#596f72', 0, .34, d/2+.09, .29, .47, .078, .02);
+}
+
+function industrial(parent, type) {
+  const color = { factory: '#a99a87', power: '#dbb477', water: '#b8c8bd', sewage: '#afb38e' }[type];
+  const roofs = { factory: '#6e7170', power: '#b38752', water: '#527c7e', sewage: '#658777' };
+  const main = type === 'factory' || type === 'power';
+  soft(parent, '#9e9b81', 0, .07, 0, 1.82, .14, 1.67, .06);
+  soft(parent, color, 0, .49, -.21, 1.40, .83, .92, .055);
+  soft(parent, roofs[type], 0, .94, -.21, 1.50, .15, .99, .043);
+  for (const x of [-.44, 0, .44]) windowUnit(parent, x, .59, .265, .22, .25, '#83796a');
+  if (main) {
+    for (const [i,x] of [-.44,.19].entries()) {
+      const h = i ? 1.18 : 1.52;
+      rod(parent, i ? '#aa775e' : '#8e7160', x, .61+h/2, -.42, .10, .133, h);
+      rod(parent, '#675d58', x, .65+h, -.42, .14, .14, .085);
+    }
+    soft(parent, roofs[type], .47, .28, .52, .48, .41, .33, .032);
+  } else {
+    for (const x of [-.44,.43]) {
+      rod(parent, '#797f70', x, .15, .50, .298, .292, .21, 18);
+      rod(parent, type === 'water' ? '#73a6a5' : '#789480', x, .27, .50, .265, .265, .05, 18);
+      between(parent, '#5d7570', [x-.2,.36,.50], [x+.2,.36,.50], .026);
+    }
+  }
+}
+
+function sculpture(parent, spec, tint) {
+  const [a,b,c] = tint;
+  switch (spec.type) {
+    case 'mural': {
+      soft(parent, '#b5a78d', 0, .13, .13, 1.78, .23, .41, .06);
+      soft(parent, a, 0, .64, 0, 1.62, .97, .20, .042);
+      soft(parent, b, 0, 1.14, 0, 1.72, .125, .28, .04);
+      if (!spec.art?.texture) for (const [i,color] of tint.entries()) {
+        oval(parent, color, (i - 1)*.45, .70, .108, .25, .26, .025);
+      }
+      return { y: .64, z: .107, w: 1.49, h: .84 };
+    }
+    case 'green':
+      soft(parent, '#9caa75', 0, .042, 0, 1.62, .084, 1.49, .05);
+      [[-.42,-.15],[.43,-.34],[.30,.45]].forEach(([x,z],i) => {
+        const stem = group(parent, x, 0, z);
+        tree(stem, 0, 0, .43 + i%2*.09, 'green', i+56);
+        stem.traverse((mesh) => {
+          if (mesh.isMesh && mesh.geometry.type === 'IcosahedronGeometry') mesh.material = paint(tint[i]);
+        });
+      });
+      return { y: .50, z: .72, w: .67, h: .42 };
+    case 'shelter': {
+      const shelter = group(parent);
+      shelter.scale.setScalar(.55);
+      building(shelter, 0, 0, { w: 2.35, d: 1.8, h: 1.45, color: b, trim: c, tiles: tint });
+      return { y: .56, z: .584, w: 1.08, h: .64 };
+    }
+    case 'light': {
+      const height = spec.art?.variant === 'bright' ? 1.63 : .97;
+      const lamp = group(parent, 0, 0, -.25);
+      lantern(lamp, 0, 0, height);
+      const bulb = new T.MeshStandardMaterial({ color: a, emissive: b, emissiveIntensity: .45 });
+      oval(lamp, bulb, 0, height+.15, .09, .12, .13, .07);
+      if (spec.art?.variant === 'angled') lamp.rotation.z = -.14;
+      return null;
+    }
+    case 'ramp': {
+      soft(parent, c, 0, .065, 0, 1.68, .13, 1.52, .04);
+      const ramp = soft(parent, a, 0, .37, 0, 1.33, .13, 1.55, .045);
+      ramp.rotation.x = .32;
+      for (const x of [-.69, .69]) {
+        for (const [z, y] of [[.71, .29],[-.71,.73]]) between(parent, b, [x,y-.27,z], [x,y+.21,z], .036);
+        between(parent, b, [x,.51,.71], [x,.95,-.71], .039);
+      }
+      return null;
+    }
+    case 'play':
+      soft(parent, a, 0, .055, 0, 1.70, .11, 1.58, .05);
+      for (const s of [-1,1]) {
+        between(parent, c, [s*.50,.06,-.55], [s*.50,1.22,-.22], .052);
+        between(parent, c, [s*.50,.06,.28], [s*.50,1.22,-.22], .052);
+        between(parent, '#878173', [s*.43,1.13,-.13], [s*.43,.60,-.13], .022);
+      }
+      between(parent, c, [-.54,1.22,-.22], [.54,1.22,-.22], .059);
+      soft(parent, b, 0, .55, -.13, .89, .10, .29, .038);
+      return { y: .31, z: .74, w: .76, h: .45 };
+    case 'board':
+      for (const x of [-.43,.43]) soft(parent, b, x, .49, 0, .13, .97, .16, .035);
+      soft(parent, c, 0, .82, .055, 1.30, .70, .18, .045);
+      soft(parent, a, 0, .82, .131, 1.12, .53, .064, .033);
+      if (!spec.art?.texture) for (const y of [.72,.82,.92]) box(parent, b, 0, y, .17, .61, .025, .02);
+      return { y: .82, z: .171, w: 1.06, h: .50 };
+    default:
+      return null;
+  }
+}
+
+const defaultTints = {
+  mural: ['#e5cfaa','#ac8c65','#ca856d'],
+  green: ['#86a45f','#668c64','#a7b578'],
+  shelter: ['#bc8463','#e5c299','#7b5c49'],
+  light: ['#fff0b1','#edbc64','#788074'],
+  ramp: ['#c4b6a0','#64928d','#a9a08a'],
+  play: ['#d8af7f','#bf7662','#658775'],
+  board: ['#e6d3aa','#846457','#9d7b64'],
+};
+
+export function cityBuilding(parent, buildingData, city, textures, onTextureReady) {
+  const { x, y, type, art } = buildingData;
+  const [wx, wz] = center({x,y}, city);
+  const root = group(parent, wx, 0, wz);
+  if (type === 'house' || type === 'shop') {
+    const shell = group(root);
+    shell.scale.setScalar(.53);
+    building(shell, 0, -.09, type === 'shop'
+      ? { w: 2.68, h: 1.72, color: '#edd1a0', trim: '#75644d', tiles: ROOFS.TILE, awning: '#78a08a', sign: '강변 상점' }
+      : { w: 2.45, h: 1.54, color: '#e4bc97', trim: '#7b5947', tiles: [ROOFS.FIR, ROOFS.MUSTARD, ROOFS.TILE][(x+y)%3] });
+    if ((x+y)%3 !== 1) shrub(root, -.69, .50, .32, true, x*9+y);
+  } else if (type === 'apartment') {
+    tower(root);
+  } else if (type in { factory: 1, power: 1, water: 1, sewage: 1 }) {
+    industrial(root, type);
+  } else if (type === 'park' || type === 'stairs-park') {
+    soft(root, '#9db57b', 0, .056, 0, 1.78, .11, 1.70, .05);
+    tree(root, -.39, -.29, .66, type === 'park' && (x+y)%2 === 0 ? 'pink' : 'green', x*13+y);
+    if (type === 'stairs-park') for (let i = 0; i < 4; i++) {
+      soft(root, '#c7b69c', 0, .08 + i*.044, .79-i*.18, 1.12, .123, .27, .024);
+    } else {
+      const seat = group(root, .30, 0, .43);
+      seat.scale.setScalar(.48);
+      bench(seat, 0, 0);
+    }
+    shrub(root, .54, -.48, .46, true, x*3+y);
+  } else if (type === 'dark-alley') {
+    soft(root, '#6f7166', 0, .05, 0, 1.76, .10, 1.67, .055);
+    for (const x of [-.63,.61]) soft(root, '#77776c', x, .27, -.11, .23, .48, 1.29, .034);
+    soft(root, '#888478', -.53, .21, .51, .35, .32, .37, .04);
+  } else {
+    const base = defaultTints[type];
+    if (base) {
+      const tint = base.map((color, index) => art?.tint?.[index % art.tint.length] || color);
+      const surface = sculpture(root, buildingData, tint);
+      if (surface && art?.texture) {
+        const texture = new T.TextureLoader().load(art.texture, onTextureReady);
+        texture.colorSpace = T.SRGBColorSpace;
+        const material = new T.MeshStandardMaterial({ map: texture, roughness: .85 });
+        textures.push({ texture, material });
+        const z = art.target === 'sign' && type === 'shelter' ? .596 : surface.z;
+        const panel = box(root, material, 0, surface.y, z, surface.w, surface.h, .007);
+        panel.castShadow = false;
+      }
+    }
+  }
+  return root;
+}
+
+export function riverProps(scene, city) {
+  const row = city.tiles.indexOf('river');
+  if (row < 0) return;
+  const y = Math.floor(row / city.width);
+  const x = Math.max(0, city.width - 4);
+  const [wx,wz] = center({x,y}, city);
+  const boat = group(scene, wx, -.17, wz+.32);
+  boat.rotation.y = Math.PI*.46;
+  oval(boat, '#885b47', 0, .08, 0, .34, .17, .79);
+  oval(boat, '#ca9b6d', 0, .196, 0, .31, .079, .74);
+  oval(boat, '#665448', 0, .22, 0, .25, .053, .64);
+  for (const z of [-.38, .04, .38]) soft(boat, '#b98861', 0, .257, z, .48, .059, .13, .025);
+  const shore = group(scene, -city.width+1.78, 0, city.height-1.32);
+  shore.scale.setScalar(.56);
+  market(shore, 0, 0, '#bc8262', .15);
+  return { boat, shore };
+}

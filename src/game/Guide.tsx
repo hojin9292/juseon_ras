@@ -1,3 +1,4 @@
+import guidePortrait from '../assets/guide.webp';
 import { useEffect, useState } from 'react';
 import { gameStore } from './gameStore';
 import { useGameState } from './useGame';
@@ -8,9 +9,7 @@ export function GuideBubble() {
   if (!guide) return null;
   return (
     <div className="guide" role="status" aria-live="polite">
-      <div className="guide-char" aria-hidden="true">
-        🐥
-      </div>
+      <img className="guide-char" src={guidePortrait} alt="" width="58" height="58" />
       <div className="guide-bubble">
         <span>{guide}</span>
         <button className="btn btn-ghost icon-btn small" aria-label="안내 닫기" onClick={() => gameStore.set({ guide: null })}>

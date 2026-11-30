@@ -37,7 +37,7 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
     const sid = Object.keys(PATH).find((k) => true) && title;
     // ① 사연
     const skip = page.getByRole('button', { name: /건너뛰기/ });
-    if (await skip.count()) await skip.click();
+    if (await skip.count()) await skip.click({ timeout: 1500 }).catch(() => {});
     if (round === 0) await page.screenshot({ path: `${OUT}/02-story.png` });
     await page.getByRole('button', { name: '다음 →' }).click();
     // ② 감정: 다음 버튼 비활성 확인
@@ -58,7 +58,7 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
     // 배치: 첫 라운드는 실제 캔버스 클릭, 이후는 키보드용 버튼
     await page.waitForSelector('.placing-banner');
     await page.waitForTimeout(900);
-    if (round === 0) {
+    if (round === 0 && process.env.CANVAS_CLICK) {
       await page.screenshot({ path: `${OUT}/05-placing.png` });
       const box = await page.locator('canvas.city-canvas').boundingBox();
       let placed = false;

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import heartGarden from '../../assets/heart-garden.webp';
 import { gameStore } from '../../game/gameStore';
 import { MAX_PLAYERS, importBundle, listPlayers, parseBundle, playerExists, validateCode } from '../save';
 import { enterHeart } from '../hooks/useHeartStore';
@@ -44,9 +45,14 @@ export function HeartStart() {
 
   return (
     <div className="screen start-screen">
-      <div className="start-card">
-        <h1>💗 마음 도시</h1>
-        <p className="lead">주민의 마음을 읽고, 공간으로 답하는 도시</p>
+      <main className="start-card">
+        <header className="heart-start-header">
+          <img src={heartGarden} alt="" />
+          <div>
+            <h1>마음 도시</h1>
+            <p>주민의 마음을 읽고, 공간으로 답하는 도시</p>
+          </div>
+        </header>
 
         <section aria-labelledby="new-h">
           <h2 id="new-h">새로 시작</h2>
@@ -120,7 +126,7 @@ export function HeartStart() {
         <button className="btn btn-ghost" onClick={() => gameStore.set({ screen: 'menu' })}>
           ← 처음 화면
         </button>
-      </div>
+      </main>
     </div>
   );
 }

@@ -4,7 +4,9 @@ import { setEndingCamera } from '../../game/gameStore';
 import { GuideBubble, Toast } from '../../game/Guide';
 import { useGameState } from '../../game/useGame';
 import type { Tile } from '../../game/types';
-import { AVATARS, RESIDENTS, THANKS } from '../residents';
+import type { SceneCharacter } from '../../game/three/cityScene.js';
+import { RESIDENTS, THANKS } from '../residents';
+import { ResidentPortrait } from './ResidentPortrait';
 import { STORIES, getStory } from '../stories';
 import { getNextStory, storyTile } from '../storyEngine';
 import { engineOptions, useTeacherSettings } from '../teacher';
@@ -50,7 +52,7 @@ function Bubble({ who, text, mood }: { who: string; text: string; mood?: Reactio
   return (
     <div className={`bubble ${mood ? `mood-${mood}` : 'mood-thanks'}`} role="status">
       <span className="bubble-avatar" aria-hidden="true">
-        {AVATARS[RESIDENTS[who]?.avatar ?? 'neighbor']}
+        <ResidentPortrait avatar={RESIDENTS[who]?.avatar ?? 'neighbor'} />
       </span>
       <span className="bubble-text">{text}</span>
       {mood && (
@@ -102,25 +104,32 @@ export function HeartGame() {
   if (!save) return null;
 
   const overlays: OverlayItem[] = [];
+  const characters = new Map<string, SceneCharacter>();
   // 이미 만난 주민들 (작은 아바타)
   save.completed.forEach((id) => {
     const s = getStory(id);
     if (!s || s.final) return;
+    characters.set(s.resident.avatar, { id: s.resident.avatar, tile: storyTile(s, save) });
     overlays.push({
       id: `met-${id}`,
+      characterId: s.resident.avatar,
       tile: storyTile(s, save),
       dy: 8,
       node: (
         <span className="met-avatar" aria-hidden="true">
-          {AVATARS[s.resident.avatar]}
+          <ResidentPortrait avatar={s.resident.avatar} />
         </span>
       ),
     });
   });
-  // 현재 사연 마커
+  // 현재 주민은 대화 중에도 같은 자리에 남는다.
+  if (story && !ending) characters.set(story.resident.avatar, {
+    id: story.resident.avatar, tile: storyTile(story, save), active: !round,
+  });
   if (story && !round && !ending) {
     overlays.push({
       id: `marker-${story.id}`,
+      characterId: story.resident.avatar,
       tile: storyTile(story, save),
       dy: 10,
       node: (
@@ -130,11 +139,9 @@ export function HeartGame() {
           aria-label={`${story.resident.title}의 이야기 듣기`}
         >
           <span className="mk-avatar" aria-hidden="true">
-            {AVATARS[story.resident.avatar]}
+            <ResidentPortrait avatar={story.resident.avatar} />
           </span>
-          <span className="mk-bubble" aria-hidden="true">
-            💬
-          </span>
+          <span className="mk-name">{story.resident.title}</span>
         </button>
       ),
     });
@@ -143,18 +150,18 @@ export function HeartGame() {
   if (previewUnlockId) {
     const s = getStory(previewUnlockId);
     if (s) {
+      characters.set(s.resident.avatar, { id: s.resident.avatar, tile: storyTile(s, save) });
       overlays.push({
         id: `preview-${s.id}`,
+        characterId: s.resident.avatar,
         tile: storyTile(s, save),
         dy: 10,
         node: (
           <span className={`story-marker preview ${reduced ? '' : 'pulse'}`} role="img" aria-label={`${s.resident.title}도 할 말이 있어요`}>
             <span className="mk-avatar" aria-hidden="true">
-              {AVATARS[s.resident.avatar]}
+              <ResidentPortrait avatar={s.resident.avatar} />
             </span>
-            <span className="mk-bubble" aria-hidden="true">
-              💬
-            </span>
+            <span className="mk-name">{s.resident.title}</span>
           </span>
         ),
       });
@@ -167,6 +174,7 @@ export function HeartGame() {
       const own = residentTile(r.residentId, save) !== null;
       overlays.push({
         id: `react-${i}`,
+        characterId: own ? RESIDENTS[r.residentId]?.avatar : undefined,
         tile,
         dy: own ? -4 : -4 - i * 40,
         dx: own ? 0 : 20,
@@ -179,7 +187,7 @@ export function HeartGame() {
     met.slice(0, shownThanks).forEach((who) => {
       const tile = residentTile(who, save);
       if (!tile) return;
-      overlays.push({ id: `thanks-${who}`, tile, dy: -4, node: <Bubble who={who} text={THANKS[who] ?? '고마워요.'} /> });
+      overlays.push({ id: `thanks-${who}`, characterId: RESIDENTS[who]?.avatar, tile, dy: -4, node: <Bubble who={who} text={THANKS[who] ?? '고마워요.'} /> });
     });
   }
 
@@ -198,7 +206,7 @@ export function HeartGame() {
     <div className="game heart-mode">
       <HeartHud />
       <main className="map-area">
-        <CityCanvas overlays={overlays} onTileClick={onTileClick} highlightId={round?.placed?.buildingId ?? null} />
+        <CityCanvas overlays={overlays} characters={[...characters.values()]} onTileClick={onTileClick} highlightId={round?.placed?.buildingId ?? null} />
         {round?.step === 'placing' && placing && (
           <div className="placing-banner" role="status">
             <span>

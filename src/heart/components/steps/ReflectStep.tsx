@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { AVATARS, RESIDENTS, residentTitle } from '../../residents';
+import { RESIDENTS, residentTitle } from '../../residents';
+import { ResidentPortrait } from '../ResidentPortrait';
 import { getStory } from '../../stories';
 import { reflectionBonus } from '../../storyEngine';
 import type { Reaction, Story } from '../../types';
@@ -23,7 +24,7 @@ export function ReflectStep({ story }: { story: Story }) {
         {reactions.map((r, i) => (
           <li key={i} className={`reaction mood-${r.mood}`}>
             <span className="r-avatar" aria-hidden="true">
-              {AVATARS[RESIDENTS[r.residentId]?.avatar ?? 'neighbor']}
+              <ResidentPortrait avatar={RESIDENTS[r.residentId]?.avatar ?? 'neighbor'} />
             </span>
             <span className="r-body">
               <b>{residentTitle(r.residentId)}</b> “{r.text}”

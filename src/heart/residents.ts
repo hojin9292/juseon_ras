@@ -1,20 +1,5 @@
 import type { Resident } from './types';
 
-/** 아바타 에셋 키 → 이모지 (이미지 에셋 대신 이모지 사용) */
-export const AVATARS: Record<string, string> = {
-  grandma: '👵',
-  shopkeeper: '🧑‍🍳',
-  student: '🧒',
-  rider: '🛵',
-  examinee: '📚',
-  wheelchair: '🧑‍🦽',
-  parent: '👩‍👧',
-  stroller: '👨‍🍼',
-  driver: '🚗',
-  me: '🙋',
-  neighbor: '🧑',
-};
-
 /** 사연 주인공이 아닌 주민까지 포함한 주민 목록 (모두 역할명) */
 export const RESIDENTS: Record<string, Resident> = {
   grandma: { id: 'grandma', title: '강변 할머니', age: '70대', avatar: 'grandma' },
@@ -29,11 +14,6 @@ export const RESIDENTS: Record<string, Resident> = {
   me: { id: 'me', title: '이 도시를 만든 나', age: '나', avatar: 'me' },
   neighbor: { id: 'neighbor', title: '이웃 주민', age: '', avatar: 'neighbor' },
 };
-
-export function avatarOf(residentId: string): string {
-  const r = RESIDENTS[residentId];
-  return AVATARS[r?.avatar ?? 'neighbor'] ?? '🧑';
-}
 
 export function residentTitle(residentId: string): string {
   return RESIDENTS[residentId]?.title ?? '이웃 주민';

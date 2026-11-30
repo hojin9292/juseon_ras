@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { gameStore } from '../../game/gameStore';
 import { Modal } from '../../ui/Modal';
 import { COLOR_FEELINGS, EMOTIONS, emotionInfo } from '../emotions';
-import { AVATARS } from '../residents';
+import { ResidentPortrait } from './ResidentPortrait';
 import { exportPlayer } from '../save';
 import { getStory } from '../stories';
 import { findResponse } from '../storyEngine';
@@ -81,7 +81,7 @@ export function Diary() {
               <article key={i} className="diary-card">
                 <header>
                   <span className="r-avatar" aria-hidden="true">
-                    {AVATARS[story?.resident.avatar ?? 'neighbor']}
+                    <ResidentPortrait avatar={story?.resident.avatar ?? 'neighbor'} />
                   </span>
                   <b>{story?.resident.title}</b>
                 </header>

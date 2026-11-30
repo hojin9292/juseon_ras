@@ -15,7 +15,7 @@ export interface Resident {
   id: string;
   title: string; // '강변 할머니' 같은 역할명 (실명 금지)
   age: string; // '70대'
-  avatar: string; // 에셋 키 (residents.ts의 AVATARS)
+  avatar: string; // 주민 초상 및 3D 모델 키
 }
 
 export interface Reaction {

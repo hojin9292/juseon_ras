@@ -1,0 +1,232 @@
+.menu-screen {
+  height: 100%;
+  overflow: auto;
+  color: #172f28;
+  background: #f7f5ee;
+}
+
+.menu-shell {
+  width: min(1160px, calc(100% - 64px));
+  margin-inline: auto;
+}
+
+.menu-header {
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  border-bottom: 1px solid #deded2;
+}
+
+.menu-brand,
+.menu-settings {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.menu-brand {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.menu-brand img {
+  display: block;
+  flex: none;
+}
+
+.menu-settings {
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+
+.menu-teacher.btn {
+  border: 1px solid #d1d9cd;
+  background: #fffdf7;
+}
+
+.menu-teacher.btn:hover { background: #e7efe6; }
+
+.menu-motion {
+  color: #405850;
+  white-space: nowrap;
+}
+
+.menu-motion.toggle input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: #276751;
+}
+
+.menu-main {
+  padding-block: 30px 46px;
+}
+
+.menu-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: 358px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #153a31;
+  color: #fff9e9;
+}
+
+.menu-hero-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 72%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 60% 54%;
+  z-index: -2;
+}
+
+.menu-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #153a31 20%, rgb(21 58 49 / 97%) 30%, rgb(21 58 49 / 70%) 46%, transparent 75%);
+}
+
+.menu-hero-copy {
+  padding: clamp(26px, 5vw, 64px);
+}
+
+.menu-hero h1 {
+  font-size: clamp(36px, 5vw, 62px);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.065em;
+}
+
+.menu-hero p {
+  margin-top: 18px;
+  color: #e2efdf;
+  font-size: clamp(15px, 1.55vw, 18px);
+  line-height: 1.7;
+  word-break: keep-all;
+}
+
+.menu-modes { margin-top: 34px; }
+
+.menu-modes h2 {
+  margin-bottom: 15px;
+  font-size: clamp(20px, 3vw, 25px);
+  letter-spacing: -0.045em;
+}
+
+.mode-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.mode-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 39%;
+  min-width: 0;
+  min-height: 172px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #d9dfd1;
+  border-radius: 17px;
+  background: #eef3e7;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms, box-shadow 160ms;
+}
+
+.mode-heart {
+  border-color: #e9d8dc;
+  background: #fbefee;
+}
+
+.mode-btn:hover {
+  border-color: #648371;
+  box-shadow: 0 6px 18px rgb(36 64 51 / 12%);
+}
+
+.mode-heart:hover { border-color: #ab687e; }
+
+.mode-copy {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: clamp(16px, 2.25vw, 27px);
+  word-break: keep-all;
+}
+
+.mode-copy strong {
+  font-size: 24px;
+  letter-spacing: -0.045em;
+}
+
+.mode-description {
+  color: #495d50;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.mode-heart .mode-description { color: #694b57; }
+
+.mode-action {
+  margin-top: auto;
+  padding-top: 10px;
+  color: #24573e;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.mode-action span { margin-inline-start: 5px; }
+.mode-heart .mode-action { color: #8d3558; }
+
+.mode-art {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.mode-economy .mode-art { object-position: 57% 66%; }
+.mode-heart .mode-art { object-position: 52% 52%; }
+
+@media (max-width: 720px) {
+  .menu-shell { width: calc(100% - 32px); }
+  .menu-header { min-height: 64px; }
+  .menu-main { padding-block: 18px 28px; }
+  .menu-hero { min-height: 306px; }
+  .menu-hero-art { width: 84%; }
+  .menu-hero::after {
+    background: linear-gradient(90deg, #153a31 6%, rgb(21 58 49 / 90%) 26%, rgb(21 58 49 / 72%) 66%, rgb(21 58 49 / 14%));
+  }
+  .menu-modes { margin-top: 24px; }
+  .mode-buttons { grid-template-columns: 1fr; gap: 12px; }
+  .mode-btn { min-height: 132px; }
+}
+
+@media (max-width: 420px) {
+  .menu-header { padding-block: 8px; }
+  .menu-settings { gap: 10px; justify-content: space-between; }
+  .menu-brand { font-size: 16px; }
+  .menu-brand img { width: 32px; height: 32px; }
+  .menu-hero { min-height: 268px; }
+  .menu-hero h1 { font-size: clamp(31px, 9vw, 39px); }
+  .menu-hero p br { display: none; }
+  .mode-copy strong { font-size: 21px; }
+  .mode-description { font-size: 14px; }
+}

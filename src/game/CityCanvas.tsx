@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { allowedTiles } from './city';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { buildingName } from './buildings';
+import { allowedTiles, buildingAt, tileAt } from './city';
 import { gameStore, useGameState } from './useGame';
 import { drawCity, T } from './render';
-import type { Tile } from './types';
+import type { Tile, TileKind } from './types';
+import type { makeCityScene, SceneCharacter, SceneView } from './three/cityScene.js';
 
 export interface OverlayItem {
   id: string;
@@ -11,12 +13,15 @@ export interface OverlayItem {
   dy?: number;
   dx?: number;
   node: ReactNode;
+  characterId?: string;
 }
 
 interface Props {
   overlays: OverlayItem[];
   onTileClick: (t: Tile) => void;
   highlightId?: string | null;
+  keyboardNavigation?: boolean;
+  characters?: SceneCharacter[];
 }
 
 interface Cam {
@@ -26,13 +31,44 @@ interface Cam {
   angle: number;
 }
 
-/** 지도 렌더러: Canvas 2D + 같은 변환을 쓰는 HTML 오버레이(마커·말풍선) */
-export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props) {
+const arrowOffsets: Partial<Record<string, Tile>> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
+
+const terrainLabels: Record<TileKind, string> = {
+  grass: '풀밭',
+  river: '강',
+  road: '도로',
+  bridge: '다리',
+  sand: '모래',
+};
+
+const defaultView: SceneView = { zoom: 1, angle: 0 };
+
+/** 한 도시 상태에서 지도, 타일 조작, 주민 오버레이를 함께 갱신한다. */
+export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboardNavigation = false, characters = [] }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
+  const threeCanvas = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<ReturnType<typeof makeCityScene>>(null);
+  const viewRef = useRef<SceneView>(defaultView);
+  const itemsRef = useRef({ overlays, characters });
+  itemsRef.current = { overlays, characters };
+  const [threeAvailable, setThreeAvailable] = useState(false);
+  const [threePreferred, setThreePreferred] = useState(true);
+  const useThree = threeAvailable && threePreferred;
+  const useThreeRef = useRef(useThree);
+  useThreeRef.current = useThree;
   const camRef = useRef<Cam>({ cx: 0, cy: 0, zoom: 1, angle: 0 });
   const hoverRef = useRef<Tile | null>(null);
+  const cursorRef = useRef<Tile | null>(null);
+  const cursorFocusRef = useRef(false);
+  const [keyboardTile, setKeyboardTile] = useState<Tile | null>(null);
+  const keyboardHelpId = useId();
   const highlightRef = useRef<string | null>(highlightId);
   highlightRef.current = highlightId;
 
@@ -47,6 +83,24 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
   allowedRef.current = allowed;
 
   useEffect(() => {
+    let disposed = false;
+    let scene: ReturnType<typeof makeCityScene> = null;
+    void import('./three/cityScene.js').then(({ makeCityScene }) => {
+      if (disposed || !threeCanvas.current) return;
+      scene = makeCityScene(threeCanvas.current, () => setThreeAvailable(false));
+      sceneRef.current = scene;
+      setThreeAvailable(Boolean(scene));
+    }).catch(() => {
+      if (!disposed) setThreeAvailable(false);
+    });
+    return () => {
+      disposed = true;
+      sceneRef.current = null;
+      scene?.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
     let raf = 0;
     const start = performance.now();
     const loop = (now: number) => {
@@ -58,6 +112,31 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
       if (!c || !canvas || !wrap) return;
       const cw = wrap.clientWidth;
       const ch = wrap.clientHeight;
+      if (!cw || !ch) return;
+      const world = worldRef.current;
+      const { overlays, characters } = itemsRef.current;
+      const t = now - start;
+      const cursor = cursorFocusRef.current ? cursorRef.current : null;
+      const scene = useThreeRef.current && sceneRef.current;
+      if (scene) {
+        scene.render({ width: cw, height: ch }, c, viewRef.current, {
+          time: t, allowed: allowedRef.current, hover: hoverRef.current, cursor,
+          highlightId: highlightRef.current, reducedMotion: s.reducedMotion,
+          focus: s.camera.focus ?? null, ending: Boolean(s.camera.ending), characters,
+        });
+        if (world) {
+          world.style.transform = '';
+          world.style.setProperty('--inv', '1');
+          overlays.forEach((overlay, i) => {
+            const item = world.children.item(i) as HTMLElement | null;
+            if (!item) return;
+            const p = scene.project(overlay.tile, overlay.dx ?? 0, overlay.dy ?? 0, overlay.characterId);
+            item.style.left = `${p.x}px`;
+            item.style.top = `${p.y}px`;
+          });
+        }
+        return;
+      }
       const dpr = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
         canvas.width = Math.round(cw * dpr);
@@ -68,7 +147,6 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
       const W = c.width * T;
       const H = c.height * T;
       const fit = Math.min(cw / W, ch / H) * 0.97;
-      const t = now - start;
       let target: Cam = { cx: W / 2, cy: H / 2, zoom: fit, angle: 0 };
       if (s.camera.ending) {
         const k = s.reducedMotion ? 0 : t / 1000;
@@ -117,8 +195,23 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
         highlightId: highlightRef.current,
         reducedMotion: s.reducedMotion,
       });
-      const world = worldRef.current;
+      if (cursor) {
+        const x = cursor.x * T + 2;
+        const y = cursor.y * T + 2;
+        ctx.strokeStyle = '#173e33';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(x, y, T - 4, T - 4);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, T - 4, T - 4);
+      }
       if (world) {
+        overlays.forEach((o, i) => {
+          const item = world.children.item(i) as HTMLElement | null;
+          if (!item) return;
+          item.style.left = `${(o.tile.x + .5) * T + (o.dx ?? 0)}px`;
+          item.style.top = `${o.tile.y * T + (o.dy ?? 0)}px`;
+        });
         world.style.transform = `translate(${cw / 2}px, ${ch / 2}px) rotate(${cam.angle}rad) scale(${cam.zoom}) translate(${-cam.cx}px, ${-cam.cy}px)`;
         world.style.setProperty('--inv', String(1 / cam.zoom));
       }
@@ -132,6 +225,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
     const c = gameStore.get().city;
     if (!wrap || !c) return null;
     const r = wrap.getBoundingClientRect();
+    if (useThreeRef.current && sceneRef.current) return sceneRef.current.tileAt(clientX - r.left, clientY - r.top);
     const cam = camRef.current;
     let x = clientX - r.left - r.width / 2;
     let y = clientY - r.top - r.height / 2;
@@ -146,10 +240,40 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
     return { x: tx, y: ty };
   };
 
+  const showCursor = (tile: Tile) => {
+    cursorRef.current = tile;
+    cursorFocusRef.current = true;
+    setKeyboardTile(tile);
+  };
+
+  const onMapKeyDown = (event: KeyboardEvent<HTMLCanvasElement>) => {
+    const c = gameStore.get().city;
+    if (!c || event.altKey || event.ctrlKey || event.metaKey) return;
+    const tile = cursorRef.current ?? { x: 0, y: 0 };
+    const offset = arrowOffsets[event.key];
+    if (offset) {
+      event.preventDefault();
+      showCursor({
+        x: Math.max(0, Math.min(c.width - 1, tile.x + offset.x)),
+        y: Math.max(0, Math.min(c.height - 1, tile.y + offset.y)),
+      });
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!event.repeat) {
+        showCursor(tile);
+        onTileClick(tile);
+      }
+    }
+  };
+
+  const building = city && keyboardTile ? buildingAt(city, keyboardTile.x, keyboardTile.y) : undefined;
+  const terrain = city && keyboardTile ? tileAt(city, keyboardTile.x, keyboardTile.y) : null;
+  const tileLabel = building ? building.label ?? buildingName(building.type) : terrain && terrainLabels[terrain];
+
   return (
     <div
       ref={wrapRef}
-      className="city-wrap"
+      className={`city-wrap ${useThree ? "map-in-three" : ""}`}
       onPointerMove={(e) => {
         hoverRef.current = toTile(e.clientX, e.clientY);
       }}
@@ -157,16 +281,63 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
         hoverRef.current = null;
       }}
     >
+      <canvas ref={threeCanvas} className="city-three" hidden={!useThree} aria-hidden="true" />
       <canvas
         ref={canvasRef}
         className="city-canvas"
         aria-label="도시 지도"
-        role="img"
+        role={keyboardNavigation ? 'application' : 'img'}
+        tabIndex={keyboardNavigation ? 0 : undefined}
+        aria-describedby={keyboardNavigation ? keyboardHelpId : undefined}
+        onKeyDown={keyboardNavigation ? onMapKeyDown : undefined}
+        onFocus={keyboardNavigation ? (event) => {
+          if (event.currentTarget.matches(':focus-visible')) {
+            showCursor(cursorRef.current ?? { x: 0, y: 0 });
+          }
+        } : undefined}
+        onBlur={keyboardNavigation ? () => {
+          cursorFocusRef.current = false;
+          setKeyboardTile(null);
+        } : undefined}
         onClick={(e) => {
           const t = toTile(e.clientX, e.clientY);
-          if (t) onTileClick(t);
+          if (!t) return;
+          if (keyboardNavigation) {
+            cursorRef.current = t;
+            if (cursorFocusRef.current) showCursor(t);
+          }
+          onTileClick(t);
         }}
       />
+      {keyboardNavigation && (
+        <>
+          <p id={keyboardHelpId} className="sr-only">
+            방향키로 이동하고 Enter 또는 스페이스로 선택한 건설 도구를 사용하세요.
+          </p>
+          <p className={keyboardTile ? 'map-keyboard-hint' : 'sr-only'} role="status">
+            {keyboardTile && (
+              <>
+                <b>{keyboardTile.y + 1}행 {keyboardTile.x + 1}열 · {tileLabel}</b>
+                <span aria-hidden="true">방향키 이동 · Enter 적용</span>
+              </>
+            )}
+          </p>
+        </>
+      )}
+      {threeAvailable && (
+        <div className="city-view-tools" role="group" aria-label="지도 시점">
+          {useThree && (
+            <>
+              <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, angle: viewRef.current.angle - Math.PI / 9 }; }} aria-label="왼쪽으로 회전">↶</button>
+              <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, angle: viewRef.current.angle + Math.PI / 9 }; }} aria-label="오른쪽으로 회전">↷</button>
+              <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.min(2.3, viewRef.current.zoom * 1.2) }; }} aria-label="지도 확대">+</button>
+              <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.max(.7, viewRef.current.zoom / 1.2) }; }} aria-label="지도 축소">−</button>
+              <button type="button" onClick={() => { viewRef.current = defaultView; }} aria-label="지도 시점 초기화">⌂</button>
+            </>
+          )}
+          <button type="button" onClick={() => setThreePreferred((previous) => !previous)} aria-label={useThree ? '2D 지도로 보기' : '3D 지도로 보기'}>{useThree ? '2D' : '3D'}</button>
+        </div>
+      )}
       <div className="overlay-layer">
         <div ref={worldRef} className="overlay-world">
           {overlays.map((o) => (

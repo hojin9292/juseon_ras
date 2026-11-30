@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useGameState } from '../../../game/useGame';
-import { AVATARS } from '../../residents';
+import { ResidentPortrait } from '../ResidentPortrait';
 import type { Story } from '../../types';
 import { closeRound, goStep } from '../../hooks/useHeartStore';
 
@@ -40,7 +40,7 @@ export function StoryStep({ story }: { story: Story }) {
       <div className="story-layout">
         <div className="story-avatar">
           <div className="avatar-big" aria-hidden="true">
-            {AVATARS[story.resident.avatar] ?? '🧑'}
+            <ResidentPortrait avatar={story.resident.avatar} />
           </div>
           <div className="resident-name">{story.resident.title}</div>
           {story.resident.age && story.resident.age !== '나' && <div className="resident-age">{story.resident.age}</div>}
