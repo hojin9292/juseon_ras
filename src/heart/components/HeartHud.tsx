@@ -61,10 +61,10 @@ export function HeartHud() {
         )}
       </div>
       <div className="hud-actions">
-        <button className="btn btn-ghost" onClick={() => openPanel('diary')} disabled={inRound}>
+        <button className="btn btn-ghost" aria-label="마음 일기장" onClick={() => openPanel('diary')} disabled={inRound}>
           📔 <span className="hide-sm">마음 일기장</span>
         </button>
-        <button className="btn btn-ghost" onClick={() => openPanel('gallery')} disabled={inRound}>
+        <button className="btn btn-ghost" aria-label="갤러리" onClick={() => openPanel('gallery')} disabled={inRound}>
           🖼️ <span className="hide-sm">갤러리</span>
         </button>
         <button
@@ -78,6 +78,7 @@ export function HeartHud() {
         </button>
         <button
           className="btn btn-ghost"
+          aria-label="메뉴"
           disabled={inRound}
           onClick={() => leaveHeart()}
         >

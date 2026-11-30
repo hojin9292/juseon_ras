@@ -1,6 +1,6 @@
 import { createCity, tickMonth, sewageComplaint } from './city';
 import { createStore } from './store';
-import { lsGet, lsSet, readJson } from './storage';
+import { lsSet, readJson } from './storage';
 import type { CityState, GameMode, Tile } from './types';
 
 export const ECONOMY_SAVE_KEY = 'seoulcity:v3:economy';
@@ -87,7 +87,7 @@ export function saveEconomyCity(city: CityState) {
 }
 
 export function hasEconomySave(): boolean {
-  return lsGet(ECONOMY_SAVE_KEY) !== null;
+  return isValidCity(readJson<CityState>(ECONOMY_SAVE_KEY));
 }
 
 let toastSeq = 0;

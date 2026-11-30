@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { allowedTiles } from './city';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { buildingName } from './buildings';
+import { allowedTiles, buildingAt, tileAt } from './city';
 import { gameStore, useGameState } from './useGame';
 import { drawCity, T } from './render';
-import type { Tile } from './types';
+import type { Tile, TileKind } from './types';
 
 export interface OverlayItem {
   id: string;
@@ -17,6 +18,7 @@ interface Props {
   overlays: OverlayItem[];
   onTileClick: (t: Tile) => void;
   highlightId?: string | null;
+  keyboardNavigation?: boolean;
 }
 
 interface Cam {
@@ -26,13 +28,32 @@ interface Cam {
   angle: number;
 }
 
+const arrowOffsets: Partial<Record<string, Tile>> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
+
+const terrainLabels: Record<TileKind, string> = {
+  grass: '풀밭',
+  river: '강',
+  road: '도로',
+  bridge: '다리',
+  sand: '모래',
+};
+
 /** 지도 렌더러: Canvas 2D + 같은 변환을 쓰는 HTML 오버레이(마커·말풍선) */
-export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props) {
+export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboardNavigation = false }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<HTMLDivElement>(null);
   const camRef = useRef<Cam>({ cx: 0, cy: 0, zoom: 1, angle: 0 });
   const hoverRef = useRef<Tile | null>(null);
+  const cursorRef = useRef<Tile | null>(null);
+  const cursorFocusRef = useRef(false);
+  const [keyboardTile, setKeyboardTile] = useState<Tile | null>(null);
+  const keyboardHelpId = useId();
   const highlightRef = useRef<string | null>(highlightId);
   highlightRef.current = highlightId;
 
@@ -117,6 +138,17 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
         highlightId: highlightRef.current,
         reducedMotion: s.reducedMotion,
       });
+      const cursor = cursorFocusRef.current ? cursorRef.current : null;
+      if (cursor) {
+        const x = cursor.x * T + 2;
+        const y = cursor.y * T + 2;
+        ctx.strokeStyle = '#173e33';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(x, y, T - 4, T - 4);
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, T - 4, T - 4);
+      }
       const world = worldRef.current;
       if (world) {
         world.style.transform = `translate(${cw / 2}px, ${ch / 2}px) rotate(${cam.angle}rad) scale(${cam.zoom}) translate(${-cam.cx}px, ${-cam.cy}px)`;
@@ -146,6 +178,36 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
     return { x: tx, y: ty };
   };
 
+  const showCursor = (tile: Tile) => {
+    cursorRef.current = tile;
+    cursorFocusRef.current = true;
+    setKeyboardTile(tile);
+  };
+
+  const onMapKeyDown = (event: KeyboardEvent<HTMLCanvasElement>) => {
+    const c = gameStore.get().city;
+    if (!c || event.altKey || event.ctrlKey || event.metaKey) return;
+    const tile = cursorRef.current ?? { x: 0, y: 0 };
+    const offset = arrowOffsets[event.key];
+    if (offset) {
+      event.preventDefault();
+      showCursor({
+        x: Math.max(0, Math.min(c.width - 1, tile.x + offset.x)),
+        y: Math.max(0, Math.min(c.height - 1, tile.y + offset.y)),
+      });
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      if (!event.repeat) {
+        showCursor(tile);
+        onTileClick(tile);
+      }
+    }
+  };
+
+  const building = city && keyboardTile ? buildingAt(city, keyboardTile.x, keyboardTile.y) : undefined;
+  const terrain = city && keyboardTile ? tileAt(city, keyboardTile.x, keyboardTile.y) : null;
+  const tileLabel = building ? building.label ?? buildingName(building.type) : terrain && terrainLabels[terrain];
+
   return (
     <div
       ref={wrapRef}
@@ -161,12 +223,44 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props)
         ref={canvasRef}
         className="city-canvas"
         aria-label="도시 지도"
-        role="img"
+        role={keyboardNavigation ? 'application' : 'img'}
+        tabIndex={keyboardNavigation ? 0 : undefined}
+        aria-describedby={keyboardNavigation ? keyboardHelpId : undefined}
+        onKeyDown={keyboardNavigation ? onMapKeyDown : undefined}
+        onFocus={keyboardNavigation ? (event) => {
+          if (event.currentTarget.matches(':focus-visible')) {
+            showCursor(cursorRef.current ?? { x: 0, y: 0 });
+          }
+        } : undefined}
+        onBlur={keyboardNavigation ? () => {
+          cursorFocusRef.current = false;
+          setKeyboardTile(null);
+        } : undefined}
         onClick={(e) => {
           const t = toTile(e.clientX, e.clientY);
-          if (t) onTileClick(t);
+          if (!t) return;
+          if (keyboardNavigation) {
+            cursorRef.current = t;
+            if (cursorFocusRef.current) showCursor(t);
+          }
+          onTileClick(t);
         }}
       />
+      {keyboardNavigation && (
+        <>
+          <p id={keyboardHelpId} className="sr-only">
+            방향키로 이동하고 Enter 또는 스페이스로 선택한 건설 도구를 사용하세요.
+          </p>
+          <p className={keyboardTile ? 'map-keyboard-hint' : 'sr-only'} role="status">
+            {keyboardTile && (
+              <>
+                <b>{keyboardTile.y + 1}행 {keyboardTile.x + 1}열 · {tileLabel}</b>
+                <span aria-hidden="true">방향키 이동 · Enter 적용</span>
+              </>
+            )}
+          </p>
+        </>
+      )}
       <div className="overlay-layer">
         <div ref={worldRef} className="overlay-world">
           {overlays.map((o) => (
