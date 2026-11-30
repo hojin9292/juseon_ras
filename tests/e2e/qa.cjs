@@ -12,7 +12,7 @@ async function newPage(browser, vp = { width: 1366, height: 650 }) {
   const ctx = await browser.newContext({ viewport: vp, acceptDownloads: true, hasTouch: true });
   const page = await ctx.newPage();
   page._errors = []; page._ext = [];
-  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) page._errors.push(m.text()); });
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) page._errors.push(m.text()); });
   page.on('pageerror', (e) => page._errors.push(e.message));
   page.on('request', (r) => { const u = r.url(); if (!u.startsWith('http://localhost') && !u.startsWith('data:') && !u.startsWith('blob:')) page._ext.push(u); });
   return { ctx, page };

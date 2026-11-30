@@ -13,7 +13,7 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
   const page = await ctx.newPage();
   const errors = [];
   const external = [];
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text()}`); });
+  page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errors.push(`${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('request', (r) => { if (!r.url().startsWith('http://localhost') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) external.push(r.url()); });
   const log = (...a) => console.log(...a);
