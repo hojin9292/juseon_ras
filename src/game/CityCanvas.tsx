@@ -1,0 +1,185 @@
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { allowedTiles } from './city';
+import { gameStore, useGameState } from './useGame';
+import { drawCity, T } from './render';
+import type { Tile } from './types';
+
+export interface OverlayItem {
+  id: string;
+  tile: Tile;
+  /** 타일 안에서의 세로 오프셋(월드 px). 음수면 위로 */
+  dy?: number;
+  dx?: number;
+  node: ReactNode;
+}
+
+interface Props {
+  overlays: OverlayItem[];
+  onTileClick: (t: Tile) => void;
+  highlightId?: string | null;
+}
+
+interface Cam {
+  cx: number;
+  cy: number;
+  zoom: number;
+  angle: number;
+}
+
+/** 지도 렌더러: Canvas 2D + 같은 변환을 쓰는 HTML 오버레이(마커·말풍선) */
+export function CityCanvas({ overlays, onTileClick, highlightId = null }: Props) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const camRef = useRef<Cam>({ cx: 0, cy: 0, zoom: 1, angle: 0 });
+  const hoverRef = useRef<Tile | null>(null);
+  const highlightRef = useRef<string | null>(highlightId);
+  highlightRef.current = highlightId;
+
+  const city = useGameState((s) => s.city);
+  const placing = useGameState((s) => s.placing);
+
+  const allowed = useMemo(() => {
+    if (!placing || !city) return null;
+    return allowedTiles(city, placing.center, placing.radius);
+  }, [placing, city]);
+  const allowedRef = useRef(allowed);
+  allowedRef.current = allowed;
+
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const s = gameStore.get();
+      const c = s.city;
+      const canvas = canvasRef.current;
+      const wrap = wrapRef.current;
+      if (!c || !canvas || !wrap) return;
+      const cw = wrap.clientWidth;
+      const ch = wrap.clientHeight;
+      const dpr = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        canvas.style.width = `${cw}px`;
+        canvas.style.height = `${ch}px`;
+      }
+      const W = c.width * T;
+      const H = c.height * T;
+      const fit = Math.min(cw / W, ch / H) * 0.97;
+      const t = now - start;
+      let target: Cam = { cx: W / 2, cy: H / 2, zoom: fit, angle: 0 };
+      if (s.camera.ending) {
+        const k = s.reducedMotion ? 0 : t / 1000;
+        target = {
+          cx: W / 2 + Math.cos(k * 0.25) * 40,
+          cy: H / 2 + Math.sin(k * 0.25) * 20,
+          zoom: fit * 0.92,
+          angle: Math.sin(k * 0.2) * 0.07,
+        };
+      } else if (s.camera.focus) {
+        const z = Math.min(fit * 1.8, 2.2);
+        const fx = (s.camera.focus.x + 0.5) * T;
+        const fy = (s.camera.focus.y + 0.5) * T;
+        // 화면 밖으로 넘어가지 않게 중심 제한
+        const halfW = cw / 2 / z;
+        const halfH = ch / 2 / z;
+        target = {
+          cx: Math.max(halfW, Math.min(W - halfW, fx)),
+          cy: Math.max(halfH, Math.min(H - halfH, fy)),
+          zoom: z,
+          angle: 0,
+        };
+      }
+      const cam = camRef.current;
+      if (cam.zoom === 1 && cam.cx === 0) Object.assign(cam, target);
+      const k = s.reducedMotion ? 1 : 0.08;
+      cam.cx += (target.cx - cam.cx) * k;
+      cam.cy += (target.cy - cam.cy) * k;
+      cam.zoom += (target.zoom - cam.zoom) * k;
+      cam.angle += (target.angle - cam.angle) * k;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#7FB069';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.translate(cw / 2, ch / 2);
+      ctx.rotate(cam.angle);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.cx, -cam.cy);
+      drawCity(ctx, c, {
+        time: t,
+        allowed: allowedRef.current,
+        hover: hoverRef.current,
+        highlightId: highlightRef.current,
+        reducedMotion: s.reducedMotion,
+      });
+      const world = worldRef.current;
+      if (world) {
+        world.style.transform = `translate(${cw / 2}px, ${ch / 2}px) rotate(${cam.angle}rad) scale(${cam.zoom}) translate(${-cam.cx}px, ${-cam.cy}px)`;
+        world.style.setProperty('--inv', String(1 / cam.zoom));
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const toTile = (clientX: number, clientY: number): Tile | null => {
+    const wrap = wrapRef.current;
+    const c = gameStore.get().city;
+    if (!wrap || !c) return null;
+    const r = wrap.getBoundingClientRect();
+    const cam = camRef.current;
+    let x = clientX - r.left - r.width / 2;
+    let y = clientY - r.top - r.height / 2;
+    const cos = Math.cos(-cam.angle);
+    const sin = Math.sin(-cam.angle);
+    [x, y] = [x * cos - y * sin, x * sin + y * cos];
+    const wx = x / cam.zoom + cam.cx;
+    const wy = y / cam.zoom + cam.cy;
+    const tx = Math.floor(wx / T);
+    const ty = Math.floor(wy / T);
+    if (tx < 0 || ty < 0 || tx >= c.width || ty >= c.height) return null;
+    return { x: tx, y: ty };
+  };
+
+  return (
+    <div
+      ref={wrapRef}
+      className="city-wrap"
+      onPointerMove={(e) => {
+        hoverRef.current = toTile(e.clientX, e.clientY);
+      }}
+      onPointerLeave={() => {
+        hoverRef.current = null;
+      }}
+    >
+      <canvas
+        ref={canvasRef}
+        className="city-canvas"
+        aria-label="도시 지도"
+        role="img"
+        onClick={(e) => {
+          const t = toTile(e.clientX, e.clientY);
+          if (t) onTileClick(t);
+        }}
+      />
+      <div className="overlay-layer">
+        <div ref={worldRef} className="overlay-world">
+          {overlays.map((o) => (
+            <div
+              key={o.id}
+              className="overlay-item"
+              style={{ left: (o.tile.x + 0.5) * T + (o.dx ?? 0), top: o.tile.y * T + (o.dy ?? 0) }}
+            >
+              <div className="overlay-inner">{o.node}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

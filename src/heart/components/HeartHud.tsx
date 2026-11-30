@@ -1,0 +1,89 @@
+import { useEffect, useState } from 'react';
+import { Stat } from '../../game/EconomyUI';
+import { setReducedMotion } from '../../game/gameStore';
+import { useGameState } from '../../game/useGame';
+import { expectedTotal, getWeather } from '../storyEngine';
+import { engineOptions, useTeacherSettings } from '../teacher';
+import { displayEnergy, leaveHeart, openPanel, useHeart } from '../hooks/useHeartStore';
+
+/** 마음 도시 HUD: 에너지·들어 준 이야기·라운드·마음 날씨 + 일기장·갤러리 */
+export function HeartHud() {
+  const save = useHeart((s) => s.save);
+  const energy = useHeart(displayEnergy);
+  const inRound = useHeart((s) => s.round !== null);
+  const savedAt = useHeart((s) => s.savedAt);
+  const fx = useHeart((s) => s.energyFx);
+  const reduced = useGameState((s) => s.reducedMotion);
+  useTeacherSettings(); // 설정 변경 시 다시 그리기
+  const [showSaved, setShowSaved] = useState(false);
+  const [fxVisible, setFxVisible] = useState(false);
+
+  useEffect(() => {
+    if (!savedAt) return;
+    setShowSaved(true);
+    const t = window.setTimeout(() => setShowSaved(false), 1500);
+    return () => window.clearTimeout(t);
+  }, [savedAt]);
+  useEffect(() => {
+    if (!fx || fx.amount <= 0) return;
+    setFxVisible(true);
+    const t = window.setTimeout(() => setFxVisible(false), 1600);
+    return () => window.clearTimeout(t);
+  }, [fx]);
+
+  if (!save) return null;
+  const weather = getWeather(save);
+  const total = expectedTotal(save, engineOptions());
+  const round = Math.min(save.rounds.length + 1, total);
+  return (
+    <header className="hud hud-heart" aria-label="마음 도시 현황">
+      <div className="hud-stats">
+        <div className="stat-wrap">
+          <Stat icon="💗" label="마음 에너지" value={String(energy)} />
+          {fxVisible && fx && (
+            <span className={`energy-fx ${reduced ? '' : 'animate'}`} aria-live="polite">
+              +{fx.amount} 💗
+            </span>
+          )}
+        </div>
+        <Stat icon="📖" label="들어 준 이야기" value={`${save.completed.length} / ${total}`} />
+        <Stat icon="📅" label="라운드" value={String(round)} />
+        <div className="stat weather" title="도시 마음 날씨">
+          <span className="sr-only">도시 마음 날씨</span>
+          <span key={weather.key} className={`weather-inner ${reduced ? '' : 'fade'}`}>
+            <span aria-hidden="true">{weather.icon}</span> <b>{weather.label}</b>
+          </span>
+        </div>
+        {showSaved && (
+          <span className="saved-flash" role="status">
+            저장됨 ✓
+          </span>
+        )}
+      </div>
+      <div className="hud-actions">
+        <button className="btn btn-ghost" onClick={() => openPanel('diary')} disabled={inRound}>
+          📔 <span className="hide-sm">마음 일기장</span>
+        </button>
+        <button className="btn btn-ghost" onClick={() => openPanel('gallery')} disabled={inRound}>
+          🖼️ <span className="hide-sm">갤러리</span>
+        </button>
+        <button
+          className="btn btn-ghost"
+          aria-pressed={reduced}
+          title="애니메이션 줄이기"
+          onClick={() => setReducedMotion(!reduced)}
+        >
+          {reduced ? '🐢' : '✨'}
+          <span className="sr-only">움직임 줄이기 {reduced ? '켜짐' : '꺼짐'}</span>
+        </button>
+        <button
+          className="btn btn-ghost"
+          disabled={inRound}
+          onClick={() => leaveHeart()}
+        >
+          🏠 <span className="hide-sm">메뉴</span>
+        </button>
+      </div>
+    </header>
+  );
+}

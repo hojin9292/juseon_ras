@@ -1,0 +1,144 @@
+import { useState } from 'react';
+import { gameStore } from '../../game/gameStore';
+import { Modal } from '../../ui/Modal';
+import { COLOR_FEELINGS, EMOTIONS, emotionInfo } from '../emotions';
+import { AVATARS } from '../residents';
+import { exportPlayer } from '../save';
+import { getStory } from '../stories';
+import { findResponse } from '../storyEngine';
+import type { HeartSave } from '../types';
+import { openPanel, supplement, useHeart } from '../hooks/useHeartStore';
+import { ArtThumb } from './ArtThumb';
+
+function IntensityBar({ n }: { n: number }) {
+  return (
+    <span className="int-bar" role="img" aria-label={`마음의 크기 5 중 ${n}`}>
+      {[1, 2, 3, 4, 5].map((i) => (
+        <span key={i} className={i <= n ? 'on' : ''} />
+      ))}
+    </span>
+  );
+}
+
+function Summary({ save }: { save: HeartSave }) {
+  const emoCount = new Map<string, number>();
+  const colorCount = new Map<string, number>();
+  save.rounds.forEach((r) => {
+    emoCount.set(r.emotion, (emoCount.get(r.emotion) ?? 0) + 1);
+    r.design.palette.forEach((c) => colorCount.set(c, (colorCount.get(c) ?? 0) + 1));
+  });
+  const maxC = Math.max(1, ...colorCount.values());
+  const colors = [...colorCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  return (
+    <div className="diary-summary">
+      <div>
+        <h3>내가 가장 많이 읽은 감정</h3>
+        <div className="emo-cloud">
+          {EMOTIONS.filter((e) => emoCount.has(e.key)).map((e) => {
+            const n = emoCount.get(e.key)!;
+            return (
+              <span key={e.key} className="emo-cloud-item" title={`${e.key} ${n}번`} style={{ fontSize: `${20 + n * 10}px` }}>
+                {e.emoji}
+                <small>{e.key}</small>
+              </span>
+            );
+          })}
+          {emoCount.size === 0 && <span className="hint">아직 기록이 없어요.</span>}
+        </div>
+      </div>
+      <div>
+        <h3>내가 가장 많이 쓴 색</h3>
+        <div className="color-bars">
+          {colors.map(([c, n]) => (
+            <div key={c} className="color-bar-row" title={COLOR_FEELINGS[c] ?? c}>
+              <span className="color-bar" style={{ background: c, width: `${(n / maxC) * 100}%` }} />
+              <small>{COLOR_FEELINGS[c]?.split(' · ')[0] ?? c}</small>
+            </div>
+          ))}
+          {colors.length === 0 && <span className="hint">아직 쓴 색이 없어요.</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** 📔 마음 일기장 */
+export function Diary() {
+  const save = useHeart((s) => s.save);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [text, setText] = useState('');
+  if (!save) return null;
+  return (
+    <Modal title="📔 마음 일기장" size="xl" onClose={() => openPanel(null)}>
+      <div className="diary">
+        {save.rounds.length === 0 && <p className="hint">아직 들은 이야기가 없어요. 지도에서 💬를 눌러 보세요.</p>}
+        <div className="diary-cards">
+          {save.rounds.map((r, i) => {
+            const story = getStory(r.storyId);
+            const resp = story ? findResponse(story, r.responseId) : undefined;
+            const e = emotionInfo(r.emotion);
+            return (
+              <article key={i} className="diary-card">
+                <header>
+                  <span className="r-avatar" aria-hidden="true">
+                    {AVATARS[story?.resident.avatar ?? 'neighbor']}
+                  </span>
+                  <b>{story?.resident.title}</b>
+                </header>
+                <div className="diary-emotion">
+                  {e.emoji} {e.key} <IntensityBar n={r.intensity} />
+                </div>
+                <div className="diary-resp">{resp?.label}</div>
+                <ArtThumb design={r.design} alt={`${story?.resident.title}에게 만든 작품`} />
+                {r.design.reason && <p className="diary-reason">🎨 {r.design.reason}</p>}
+                <p className="diary-reflection">✍️ {r.reflection}</p>
+                {r.supplement && <p className="diary-reflection supplement">➕ {r.supplement}</p>}
+                {!r.supplement && editing !== i && (
+                  <button className="btn btn-secondary small" onClick={() => { setEditing(i); setText(''); }}>
+                    한 줄 덧붙이기 (💗+5)
+                  </button>
+                )}
+                {editing === i && (
+                  <div className="supplement-box">
+                    <input
+                      aria-label="덧붙일 성찰"
+                      maxLength={100}
+                      value={text}
+                      onChange={(ev) => setText(ev.target.value)}
+                      placeholder="다시 생각해 보니…"
+                    />
+                    <button
+                      className="btn btn-primary small"
+                      disabled={text.trim().length < 5}
+                      onClick={() => {
+                        if (supplement(i, text)) setEditing(null);
+                      }}
+                    >
+                      저장
+                    </button>
+                    <button className="btn btn-ghost small" onClick={() => setEditing(null)}>
+                      취소
+                    </button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+        <Summary save={save} />
+        <div className="step-foot">
+          <span className="hint">기록은 이 기기에만 저장돼요. 다른 기기로 옮기려면 파일로 저장하세요.</span>
+          <button
+            className="btn btn-secondary"
+            onClick={() => {
+              const city = gameStore.get().city;
+              if (city) exportPlayer(save, city);
+            }}
+          >
+            💾 내 기록 파일로 저장
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

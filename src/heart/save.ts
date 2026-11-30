@@ -1,0 +1,196 @@
+import { createCity } from '../game/city';
+import { isValidCity } from '../game/gameStore';
+import { lsGet, lsKeys, lsRemove, lsSet, readJson } from '../game/storage';
+import type { CityState } from '../game/types';
+import { EMOTIONS } from './emotions';
+import { getStory } from './stories';
+import { cityKeyFor } from './storyEngine';
+import type { HeartSave } from './types';
+
+/**
+ * 저장 규칙 (서버 전송 없음 · localStorage 전용)
+ * - 학생 진행:   heartcity:v1:{playerCode}
+ * - 학생 도시:   heartcity:v1:{playerCode}:city  (기존 도시 세이브 구조 재사용)
+ * - 학생 목록:   heartcity-index:v1
+ */
+export const SAVE_PREFIX = 'heartcity:v1:';
+export const INDEX_KEY = 'heartcity-index:v1';
+export const MAX_PLAYERS = 40;
+export const WARN_BYTES = 4 * 1024 * 1024;
+
+export function saveKey(code: string): string {
+  return `${SAVE_PREFIX}${code}`;
+}
+
+const CODE_RE = /^[\p{L}\p{N}_-]{2,8}$/u;
+export function validateCode(raw: string): string | null {
+  const code = raw.trim();
+  if ([...code].length < 2) return '별명은 2글자 이상으로 써 주세요.';
+  if ([...code].length > 8) return '별명은 8글자까지 쓸 수 있어요.';
+  if (!CODE_RE.test(code)) return '글자, 숫자, -, _ 만 쓸 수 있어요. (띄어쓰기 없이)';
+  return null;
+}
+
+export interface PlayerEntry {
+  code: string;
+  updatedAt: number;
+}
+
+export function listPlayers(): PlayerEntry[] {
+  const list = readJson<PlayerEntry[]>(INDEX_KEY);
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((p) => p && typeof p.code === 'string' && lsGet(saveKey(p.code)) !== null)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_PLAYERS);
+}
+
+function touchIndex(code: string) {
+  const list = listPlayers().filter((p) => p.code !== code);
+  list.unshift({ code, updatedAt: Date.now() });
+  lsSet(INDEX_KEY, JSON.stringify(list.slice(0, MAX_PLAYERS)));
+}
+
+export function playerExists(code: string): boolean {
+  return lsGet(saveKey(code)) !== null;
+}
+
+/** HeartSave 스키마 검증. 문제가 있으면 학생이 이해할 수 있는 문장을 돌려준다 */
+export function validateHeartSave(o: unknown): string | null {
+  if (!o || typeof o !== 'object') return '마음 도시 기록이 아니에요.';
+  const s = o as Partial<HeartSave>;
+  if (s.version !== 1) return '지원하지 않는 기록 버전이에요.';
+  if (typeof s.playerCode !== 'string' || validateCode(s.playerCode)) return '기록 안의 별명이 올바르지 않아요.';
+  if (typeof s.energy !== 'number' || !Number.isFinite(s.energy) || s.energy < 0) return '마음 에너지 값이 올바르지 않아요.';
+  if (!Array.isArray(s.rounds) || !Array.isArray(s.unlocked) || !Array.isArray(s.completed)) return '기록의 일부가 빠져 있어요.';
+  const emotionKeys = EMOTIONS.map((e) => e.key as string);
+  for (const r of s.rounds) {
+    if (!r || typeof r !== 'object') return '라운드 기록이 손상되었어요.';
+    if (!getStory(r.storyId)) return `알 수 없는 사연(${String(r.storyId)})이 들어 있어요.`;
+    if (!emotionKeys.includes(r.emotion)) return '감정 기록이 올바르지 않아요.';
+    if (typeof r.reflection !== 'string') return '성찰 기록이 올바르지 않아요.';
+    if (!r.placedTile || typeof r.placedTile.x !== 'number') return '건물 위치 기록이 올바르지 않아요.';
+    if (!r.design || !Array.isArray(r.design.palette) || typeof r.design.dataUrl !== 'string') return '작품 기록이 올바르지 않아요.';
+    if (r.design.dataUrl && !r.design.dataUrl.startsWith('data:image/')) return '작품 이미지 형식이 올바르지 않아요.';
+  }
+  return null;
+}
+
+export function loadHeart(code: string): HeartSave | null {
+  const s = readJson<HeartSave>(saveKey(code));
+  return s && validateHeartSave(s) === null ? s : null;
+}
+
+export function loadHeartCity(save: HeartSave): CityState {
+  const c = readJson<CityState>(save.cityStateRef || cityKeyFor(save.playerCode));
+  if (isValidCity(c)) return { ...c, mode: 'heart' };
+  return createCity('heart');
+}
+
+export interface PersistResult {
+  ok: boolean;
+  bytes: number;
+  warn: boolean;
+}
+
+/** 라운드 완료 시마다 호출: 진행·도시를 함께 저장 */
+export function persistHeart(save: HeartSave, city: CityState): PersistResult {
+  const a = lsSet(saveKey(save.playerCode), JSON.stringify(save));
+  const b = lsSet(save.cityStateRef || cityKeyFor(save.playerCode), JSON.stringify({ ...city, mode: 'heart' }));
+  touchIndex(save.playerCode);
+  const bytes = storageUsage();
+  return { ok: a && b, bytes, warn: bytes > WARN_BYTES };
+}
+
+/** 마음 도시 기록이 차지하는 대략적인 용량(byte, UTF-16 기준) */
+export function storageUsage(): number {
+  let total = 0;
+  for (const k of [...lsKeys(SAVE_PREFIX), INDEX_KEY]) total += ((lsGet(k)?.length ?? 0) + k.length) * 2;
+  return total;
+}
+
+export function deletePlayer(code: string) {
+  lsRemove(saveKey(code));
+  lsRemove(cityKeyFor(code));
+  const list = listPlayers().filter((p) => p.code !== code);
+  lsSet(INDEX_KEY, JSON.stringify(list));
+}
+
+export function clearAllPlayers() {
+  for (const k of lsKeys(SAVE_PREFIX)) lsRemove(k);
+  lsRemove(INDEX_KEY);
+}
+
+// ---------- 내보내기 / 가져오기 ----------
+export interface HeartBundle {
+  format: 'maeum-city';
+  version: 1;
+  exportedAt: number;
+  heart: HeartSave;
+  city: CityState;
+}
+
+export function makeBundle(save: HeartSave, city: CityState): HeartBundle {
+  return { format: 'maeum-city', version: 1, exportedAt: Date.now(), heart: save, city };
+}
+
+export function downloadText(filename: string, text: string, type = 'application/json') {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function today(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
+}
+
+export function exportPlayer(save: HeartSave, city: CityState) {
+  downloadText(`마음도시_${save.playerCode}_${today()}.json`, JSON.stringify(makeBundle(save, city)));
+}
+
+export type ParseResult = { ok: true; bundle: HeartBundle } | { ok: false; error: string };
+
+export function parseBundle(text: string): ParseResult {
+  let o: unknown;
+  try {
+    o = JSON.parse(text);
+  } catch {
+    return { ok: false, error: '파일을 읽을 수 없어요. 마음 도시에서 저장한 .json 파일이 맞는지 확인해 주세요.' };
+  }
+  if (!o || typeof o !== 'object' || (o as HeartBundle).format !== 'maeum-city') {
+    return { ok: false, error: '마음 도시 기록 파일이 아니에요. "내 기록 파일로 저장"으로 만든 파일을 골라 주세요.' };
+  }
+  const b = o as HeartBundle;
+  if (b.version !== 1) return { ok: false, error: '지원하지 않는 기록 버전이에요.' };
+  const err = validateHeartSave(b.heart);
+  if (err) return { ok: false, error: err };
+  if (!isValidCity(b.city)) return { ok: false, error: '도시 기록이 손상되었어요.' };
+  return { ok: true, bundle: { ...b, heart: { ...b.heart, cityStateRef: cityKeyFor(b.heart.playerCode) } } };
+}
+
+export function importBundle(b: HeartBundle): PersistResult {
+  return persistHeart(b.heart, b.city);
+}
+
+/** 교사용: 이 기기의 모든 학생 기록 묶음 */
+export function exportAllPlayers(): number {
+  const players = listPlayers();
+  const bundles: HeartBundle[] = [];
+  for (const p of players) {
+    const s = loadHeart(p.code);
+    if (s) bundles.push(makeBundle(s, loadHeartCity(s)));
+  }
+  downloadText(
+    `마음도시_기기전체_${today()}.json`,
+    JSON.stringify({ format: 'maeum-city-batch', version: 1, exportedAt: Date.now(), players: bundles }),
+  );
+  return bundles.length;
+}
