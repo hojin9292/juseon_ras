@@ -57,6 +57,7 @@ export function makeCityScene(canvas, onContextLost) {
   const actors = new Map();
   const handles = new Map();
   const modelBounds = [];
+  const roofs = new Map();
   let terrainModel, scenery, architecture, fill, currentCity, architectureData;
   let residentKey = '';
   let width = 1, height = 1, dpr = 0;
@@ -110,13 +111,17 @@ export function makeCityScene(canvas, onContextLost) {
   function buildArchitecture(city) {
     clearArchitecture();
     handles.clear();
+    roofs.clear();
     modelBounds.length = 0;
     const models = new T.Group();
     for (const spec of city.buildings) {
       const root = cityBuilding(models, spec, city, palette, invalidate);
       handles.set(spec.id, spec);
       const bounds = new T.Box3().setFromObject(root);
-      if (!bounds.isEmpty() && bounds.max.y > .52) modelBounds.push({ tile: { x: spec.x, y: spec.y }, bounds });
+      if (!bounds.isEmpty() && bounds.max.y > .52) {
+        modelBounds.push({ tile: { x: spec.x, y: spec.y }, bounds });
+        roofs.set(spec.id, bounds.max.y);
+      }
     }
     architecture = bake(models);
     scene.add(architecture);
@@ -275,14 +280,14 @@ export function makeCityScene(canvas, onContextLost) {
     return tx >= 0 && ty >= 0 && tx < currentCity.width && ty < currentCity.height ? {x: tx, y: ty} : null;
   }
 
-  function project(tile, dx, dy, id) {
+  function project(tile, dx, dy, id, buildingId) {
     const actor = id ? actors.get(id) : undefined;
     if (actor) {
       point.copy(actor.holder.position);
       point.y += 1.94;
     } else {
       const [x,z] = center(tile, currentCity);
-      point.set(x, .34, z);
+      point.set(x, buildingId ? (roofs.get(buildingId) ?? .34) + .22 : .34, z);
     }
     point.project(camera);
     return { x: (1 + point.x) * width / 2 + dx, y: (1 - point.y) * height / 2 + dy };

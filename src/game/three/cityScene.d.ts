@@ -25,7 +25,7 @@ export interface SceneOptions {
 
 interface CityScene {
   render(size: { width: number; height: number }, city: CityState, view: SceneView, options: SceneOptions): void;
-  project(tile: Tile, dx: number, dy: number, residentId?: string): { x: number; y: number };
+  project(tile: Tile, dx: number, dy: number, residentId?: string, buildingId?: string): { x: number; y: number };
   tileAt(x: number, y: number): Tile | null;
   dispose(): void;
 }

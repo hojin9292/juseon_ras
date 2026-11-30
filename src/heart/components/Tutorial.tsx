@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import guide from '../../assets/guide.webp';
 import { Modal } from '../../ui/Modal';
 import { finishTutorial } from '../hooks/useHeartStore';
 
 const CUTS = [
-  { icon: '🏙️', text: '이 도시엔 마음을 들어 줄 사람이 필요해요.' },
-  { icon: '👂', text: '주민 이야기를 듣고 공간으로 답해 주세요.' },
-  { icon: '🌈', text: '정답은 없어요. 여러분의 선택이 도시를 만들어요.' },
+  { title: '증언과 가설', text: '주민의 증언에서 근거를 고르고, 현장에서 더 확인해야 할 자료를 살펴보세요.' },
+  { title: '설계안 비교', text: '세 설계안이 각각 누구에게 도움이 되는지, 어떤 문제가 남는지 비교해 배치하세요.' },
+  { title: '미술과 영향 평가', text: '표면을 직접 그리거나 구도를 생성해 편집하고, 주민 반응을 근거로 설계 효과를 평가하세요.' },
 ];
 
 /** 첫 진입 튜토리얼 (안내 캐릭터 3컷) */
@@ -13,16 +14,12 @@ export function Tutorial() {
   const [i, setI] = useState(0);
   const last = i === CUTS.length - 1;
   return (
-    <Modal title="마음 도시에 온 걸 환영해요" size="md">
+    <Modal title="마음 도시 설계 과정" size="md">
       <div className="tutorial">
         <div className="tut-scene" aria-live="polite">
-          <span className="tut-char" aria-hidden="true">
-            🐥
-          </span>
+          <img className="tut-guide" src={guide} alt="" width="94" height="94" />
           <div className="tut-bubble">
-            <span className="tut-icon" aria-hidden="true">
-              {CUTS[i].icon}
-            </span>
+            <strong>{CUTS[i].title}</strong>
             <p>{CUTS[i].text}</p>
           </div>
         </div>
@@ -37,7 +34,7 @@ export function Tutorial() {
               </button>
             )}
             <button className="btn btn-primary" data-autofocus onClick={() => (last ? finishTutorial() : setI(i + 1))}>
-              {last ? '시작하기 ✨' : '다음 →'}
+              {last ? '시작하기' : '다음 →'}
             </button>
           </div>
         </div>

@@ -68,6 +68,8 @@ export function validateHeartSave(o: unknown): string | null {
     if (!r || typeof r !== 'object') return '라운드 기록이 손상되었어요.';
     if (!getStory(r.storyId)) return `알 수 없는 사연(${String(r.storyId)})이 들어 있어요.`;
     if (!emotionKeys.includes(r.emotion)) return '감정 기록이 올바르지 않아요.';
+    if (r.hypothesisIdx !== undefined && ![0, 1, 2].includes(r.hypothesisIdx)) return '해석 가설 기록이 올바르지 않습니다.';
+    if (r.decisionNote !== undefined && (typeof r.decisionNote !== 'string' || r.decisionNote.length > 360)) return '설계 판단 기록이 올바르지 않습니다.';
     if (typeof r.reflection !== 'string') return '성찰 기록이 올바르지 않아요.';
     if (!r.placedTile || typeof r.placedTile.x !== 'number') return '건물 위치 기록이 올바르지 않아요.';
     if (!r.design || !Array.isArray(r.design.palette) || typeof r.design.dataUrl !== 'string') return '작품 기록이 올바르지 않아요.';

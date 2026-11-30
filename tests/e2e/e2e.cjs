@@ -1,4 +1,6 @@
 // 마음 도시 E2E: 전 라운드 진행 (S01-r2 → S02, S04-r1 → S05), 콘솔·네트워크 감시
+const assert = require('node:assert/strict');
+const { choosePlan, generateArtwork, review, stroke } = require('./studio.cjs');
 const { chromium } = require('playwright');
 const URL = process.env.URL || 'http://localhost:4173/';
 const OUT = process.env.OUT || require('path').join(__dirname, 'out');
@@ -41,11 +43,14 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
     if (round === 0) await page.screenshot({ path: `${OUT}/02-story.png` });
     await page.getByRole('button', { name: '다음 →' }).click();
     // ② 감정: 다음 버튼 비활성 확인
-    const nextBtn = page.getByRole('button', { name: '다음 →' });
+    const nextBtn = page.getByRole('button', { name: '설계안 비교 →' });
     if (!(await nextBtn.isDisabled())) throw new Error('감정 미선택인데 다음이 활성');
     await page.locator('.emotion-card').nth(round % 7).click();
     if (!(await nextBtn.isDisabled())) throw new Error('근거 미선택인데 다음이 활성');
     await page.locator('.evidence-btn').nth(round % 3).click();
+    assert(await nextBtn.isDisabled(), '가설 미선택인데 다음이 활성');
+    await page.locator('.hypothesis-btn').nth(round % 3).click();
+    assert(await page.getByText('추가로 확인할 자료').isVisible());
     if (round === 0) await page.screenshot({ path: `${OUT}/03-emotion.png` });
     await nextBtn.click();
     // ③ 응답 — 어떤 사연인지 resp label로 판단
@@ -54,7 +59,7 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
     order.push(storyId);
     const idx = PATH[storyId];
     if (round === 0) await page.screenshot({ path: `${OUT}/04-response.png` });
-    await page.locator('.response-card').nth(idx).click();
+    await choosePlan(page, idx);
     // 배치: 첫 라운드는 실제 캔버스 클릭, 이후는 키보드용 버튼
     await page.waitForSelector('.placing-banner');
     await page.waitForTimeout(900);
@@ -75,27 +80,30 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
     }
     // ④ 디자인
     await page.waitForSelector('.step-design');
-    if (await page.locator('.grid').count()) {
-      const g = await page.locator('.grid').boundingBox();
-      await page.mouse.move(g.x + 10, g.y + 10);
-      await page.mouse.down();
-      for (let k = 0; k < 12; k++) await page.mouse.move(g.x + 10 + k * 25, g.y + 10 + k * 8);
-      await page.mouse.up();
-      await page.getByRole('button', { name: /채우기/ }).click();
-      await page.locator('.swatch').nth(7).click();
-      await page.mouse.click(g.x + g.width - 10, g.y + g.height - 10);
-      await page.getByRole('button', { name: /하트/ }).click();
-      await page.locator('.swatch').nth(0).click();
-      await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
-      await page.getByRole('button', { name: /되돌리기/ }).click();
-      await page.mouse.click(g.x + g.width / 2, g.y + g.height / 2);
-      await page.locator('.reason input').fill('따뜻해지길 바라서');
-      if (round === 0) await page.screenshot({ path: `${OUT}/06-design.png` });
+    if (round === 0) {
+      await page.getByLabel('구도', { exact: true }).selectOption('tiles');
+      await page.getByLabel('시드', { exact: true }).fill('481');
+      await generateArtwork(page);
+      const layer = page.locator('.studio-ink');
+      const blank = await layer.evaluate((canvas) => canvas.toDataURL());
+      await stroke(page);
+      const painted = await layer.evaluate((canvas) => canvas.toDataURL());
+      assert.notEqual(painted, blank, '펜 드로잉이 그려져야 함');
+      await page.getByRole('button', { name: '되돌리기', exact: true }).click();
+      assert.equal(await layer.evaluate((canvas) => canvas.toDataURL()), blank);
+      await page.getByRole('button', { name: '다시 실행', exact: true }).click();
+      assert.equal(await layer.evaluate((canvas) => canvas.toDataURL()), painted);
+      await page.getByLabel('작품 설명').fill('강변의 반복 리듬과 보행 경로를 겹친 구도');
+      const [art] = await Promise.all([
+        page.waitForEvent('download'),
+        page.getByRole('button', { name: 'PNG 저장', exact: true }).click(),
+      ]);
+      assert.equal(art.suggestedFilename(), 'maeum-city-artwork.png');
+      await page.screenshot({ path: `${OUT}/06-design.png` });
     } else {
-      for (const n of [1, 4, 8]) await page.locator('.picker-layout .swatch').nth(n).click();
-      if (round <= 3) await page.screenshot({ path: `${OUT}/06b-palette.png` });
+      await generateArtwork(page);
     }
-    await page.getByRole('button', { name: /완성/ }).click();
+    await page.getByRole('button', { name: '도시에 적용', exact: true }).click();
     // ⑤ 반응 → 성찰
     const cont = page.getByRole('button', { name: /반응을 다 봤어요/ });
     await cont.waitFor({ timeout: 10000 });
@@ -104,7 +112,7 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
     const ta = page.locator('textarea');
     await ta.fill('아홉글자입니다요');
     if (!(await page.getByRole('button', { name: /제출/ }).isDisabled())) throw new Error('9자 제출 가능');
-    await ta.fill('주민의 마음을 생각하며 공간을 만들었고 다음엔 더 많이 물어보고 싶어요.');
+    await ta.fill(review);
     await page.getByRole('button', { name: /제출/ }).click();
     await page.waitForTimeout(400);
     log(`라운드 ${round + 1} ${storyId}(${label}) →`, await hud());
@@ -139,6 +147,12 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
   log('새로고침 후 HUD:', await hud());
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('heartcity:v1:테스트01:city')).buildings.filter((b) => b.heart).map((b) => `${b.type}:${b.art && b.art.texture ? 'tex' : 'tint'}`));
   log('저장된 마음 건물:', stored.join(', '));
+  const rounds = await page.evaluate(() => JSON.parse(localStorage.getItem('heartcity:v1:테스트01')).rounds);
+  assert.equal(rounds.length, 8);
+  assert(rounds.every((round) => Number.isInteger(round.hypothesisIdx) && round.decisionNote.length >= 16 && round.design.dataUrl.startsWith('data:image/')));
+  assert(stored.every((building) => building.endsWith(':tex')));
+  assert.deepEqual(errors, []);
+  assert.deepEqual(external, []);
   log('콘솔 에러/경고:', errors.length ? errors : 0);
   log('외부 요청:', external.length ? external : 0);
   await browser.close();

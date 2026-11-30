@@ -46,7 +46,7 @@ npm test
 npm run build
 ```
 
-- 스택: React 18 + TypeScript + Vite, Canvas 2D 렌더러, 런타임 의존성은 react/react-dom뿐
+- 스택: React 18 + TypeScript + Vite, Three.js 3D 지도와 Canvas 2D 대체 지도
 - 마음 도시 코드는 `src/heart/`, 도시 빌더 공통은 `src/game/`
 - 설계·분석: [`docs/heart-mode/00-analysis.md`](docs/heart-mode/00-analysis.md), QA 결과: [`docs/heart-mode/qa-report.md`](docs/heart-mode/qa-report.md)
 - E2E(Playwright): `npx vite preview --port 4173` 실행 후 `node tests/e2e/e2e.cjs`, `node tests/e2e/qa.cjs`, `node tests/e2e/eco.cjs`
@@ -60,3 +60,11 @@ Vercel 등 정적 호스팅에 연결하면 됩니다(빌드 명령 `npm run bui
 도시 경영과 마음 도시에서 같은 3D 지도를 사용합니다. 지도 오른쪽 아래 버튼으로 회전·확대·축소·초기화를 하고 2D 모드와 전환할 수 있습니다. WebGL 2를 사용할 수 없는 브라우저에서도 2D로 플레이할 수 있습니다.
 
 `npm run dev` 실행 중 `/tools/city-art.html`을 열면 주민 초상, 메뉴 이미지와 GLB 모델을 새로 생성할 수 있습니다. 주민 GLB에는 `Idle`과 `Wave` 애니메이션이 들어 있습니다.
+
+### 근거 분석과 미술 스튜디오
+
+각 사연에서 해석 가설과 증언을 연결하고, 설계안의 기대 효과 및 한계를 비교한 뒤 판단을 기록합니다. 일기장에 선택한 가설과 설계 판단이 남습니다.
+
+스튜디오는 생성한 구도와 손그림을 별도 레이어로 편집합니다. 같은 색 조합, 구도, 시드와 밀도를 사용하면 동일한 생성 바탕을 얻습니다. 완성된 그림은 PNG로 저장하거나 지도 속 벽화·외벽·안내판에 적용할 수 있습니다.
+
+지도에서 시설 이름표를 누르면 시설의 특징과 도시 지표에 미치는 영향을 볼 수 있습니다.

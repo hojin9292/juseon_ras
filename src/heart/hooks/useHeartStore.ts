@@ -2,6 +2,7 @@ import { allowedTiles, createCity, newId } from '../../game/city';
 import { focusCamera, gameStore, setEndingCamera, showToast } from '../../game/gameStore';
 import { createStore, useStore } from '../../game/store';
 import type { Building, Tile } from '../../game/types';
+import type { StudioDraft } from '../artStudio';
 import { loadHeart, loadHeartCity, persistHeart } from '../save';
 import { getStory } from '../stories';
 import {
@@ -25,14 +26,16 @@ export interface RoundDraft {
   emotion?: Emotion;
   intensity: 1 | 2 | 3 | 4 | 5;
   evidenceIdx?: number;
+  hypothesisIdx?: number;
+  candidateId?: string;
+  decisionNote?: string;
   responseId?: string;
   placed?: Tile & { buildingId: string };
   design?: RoundDesign;
   reactionsDone: boolean;
   /** 모달 최소화 여부 (반응 말풍선을 보는 동안) */
   minimized: boolean;
-  /** 디자인 에디터 작업 중인 칸 (이전 단계로 돌아왔다가 다시 열 때 유지) */
-  editorCells?: (string | null)[];
+  studioDraft?: StudioDraft;
 }
 
 export type Panel = null | 'diary' | 'gallery' | 'tutorial' | 'ending';
@@ -119,8 +122,8 @@ export function refreshGuide() {
   }
   gameStore.set({
     guide: story.final
-      ? '이번엔 나의 이야기예요. 💬를 눌러 볼까요?'
-      : `${story.resident.title}가 하고 싶은 이야기가 있대요. 눌러 볼까요?`,
+      ? '마지막 과제는 나를 위한 공간입니다. 지도에서 증언을 열 수 있습니다.'
+      : `${story.resident.title}의 증언이 지도에 표시되어 있습니다.`,
   });
 }
 
@@ -148,13 +151,17 @@ export function goStep(step: Step) {
   patchRound({ step });
 }
 
-export function setEditorCells(cells: (string | null)[]) {
-  const r = heartStore.get().round;
-  if (r && r.editorCells !== cells) patchRound({ editorCells: cells });
+export function setStudioDraft(studioDraft: StudioDraft) {
+  const round = heartStore.get().round;
+  if (round && round.studioDraft !== studioDraft) patchRound({ studioDraft });
 }
 
-export function setEmotion(p: Partial<Pick<RoundDraft, 'emotion' | 'intensity' | 'evidenceIdx'>>) {
+export function setEmotion(p: Partial<Pick<RoundDraft, 'emotion' | 'intensity' | 'evidenceIdx' | 'hypothesisIdx'>>) {
   patchRound(p);
+}
+
+export function setDecision(candidateId: string, decisionNote: string) {
+  patchRound({ candidateId, decisionNote });
 }
 
 export function chooseResponse(responseId: string) {
@@ -163,10 +170,11 @@ export function chooseResponse(responseId: string) {
   const story = getStory(round.storyId)!;
   const resp = findResponse(story, responseId);
   if (!resp || (resp.cost > save.energy && !story.final)) return;
+  if (round.candidateId !== responseId || [...(round.decisionNote ?? "").trim()].length < 16) return;
   patchRound({ responseId, step: 'placing', minimized: true });
   gameStore.set({
     placing: { center: storyTile(story, save), radius: 4, buildType: resp.buildType, label: resp.label },
-    guide: '반짝이는 칸 중 한 곳을 눌러 공간을 놓아 주세요.',
+    guide: '표시된 후보지에서 이용 동선과 주변 시설을 고려해 배치하세요.',
   });
   focusCamera(storyTile(story, save));
 }
@@ -264,13 +272,15 @@ export function submitReflection(text: string): boolean {
   const { round, save } = heartStore.get();
   const city = gameStore.get().city;
   if (!round || !save || !city || !round.placed || !round.emotion || round.evidenceIdx === undefined) return false;
-  if ([...text.trim()].length < 10) return false;
+  if ([...text.trim()].length < 30) return false;
   const story = getStory(round.storyId)!;
   const log: RoundLog = {
     storyId: story.id,
     emotion: round.emotion,
     intensity: round.intensity,
     evidenceIdx: round.evidenceIdx,
+    hypothesisIdx: round.hypothesisIdx,
+    decisionNote: round.decisionNote?.trim(),
     responseId: round.responseId!,
     placedTile: { x: round.placed.x, y: round.placed.y },
     design: round.design ?? { palette: [], pattern: '', dataUrl: '' },

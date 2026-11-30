@@ -60,6 +60,17 @@ lens.lookAt(0, .71, 0);
 portrait.render(studio, lens);
 add('guide.webp', portrait.domElement.toDataURL('image/webp', .92));
 studio.remove(guide);
+
+const thumbnail = new T.OrthographicCamera(-1.32, 1.32, 1.32, -1.32, .1, 20);
+for (const type of ['factory', 'power', 'water', 'sewage']) {
+  const root = cityBuilding(studio, { x: 0, y: 0, type }, { width: 1, height: 1 }, []);
+  const height = new T.Box3().setFromObject(root).max.y;
+  thumbnail.position.set(3.1, 3.5 + height/2, 5.1);
+  thumbnail.lookAt(0, height/2, 0);
+  portrait.render(studio, thumbnail);
+  add(type + '.webp', portrait.domElement.toDataURL('image/webp', .90));
+  studio.remove(root);
+}
 portrait.dispose();
 
 const city = createCity('heart');

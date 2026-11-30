@@ -44,3 +44,10 @@ export const HEART_LOOKS: Record<string, { name: string; emoji: string; base: st
 export function buildingName(type: string): string {
   return ECO_BUILDINGS[type]?.name ?? HEART_LOOKS[type]?.name ?? type;
 }
+
+export const FACILITIES: Record<string, { color: string; feature: string; function: string }> = {
+  factory: { color: '#a64535', feature: '벽돌 작업동과 줄무늬 굴뚝', function: '제품을 생산해 수입을 올립니다. 전력과 물을 쓰고 자연 지표에 영향을 줍니다.' },
+  power: { color: '#ad7023', feature: '주황색 변압기와 송전탑', function: '도시의 전력을 공급합니다. 다른 시설이 늘수록 필요한 전력도 늘어납니다.' },
+  water: { color: '#237990', feature: '파란 급수탑과 직사각형 여과지', function: '취수한 물을 여과해 도시에서 쓸 수 있는 물로 공급합니다.' },
+  sewage: { color: '#426752', feature: '초록색 원형 침전조 두 개와 연결 배관', function: '사용한 물을 처리합니다. 주거지 가까이에 들어서면 악취 민원이 생길 수 있습니다.' },
+};

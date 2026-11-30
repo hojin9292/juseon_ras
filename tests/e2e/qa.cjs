@@ -1,7 +1,8 @@
 // 마음 도시 QA 시나리오 (기획서 10-2) + 교사 모드·가져오기·터치
+const { choosePlan, generateArtwork, review } = require('./studio.cjs');
 const { chromium } = require('playwright');
 const fs = require('fs');
-const URL = 'http://localhost:4173/';
+const URL = process.env.URL || 'http://localhost:4173/';
 const OUT = process.env.OUT || require('path').join(__dirname, 'out');
 require('fs').mkdirSync(OUT, { recursive: true });
 const results = [];
@@ -31,20 +32,16 @@ async function playUntilResponse(page) {
   await page.getByRole('button', { name: '다음 →' }).click();
   await page.locator('.emotion-card').first().click();
   await page.locator('.evidence-btn').first().click();
-  await page.getByRole('button', { name: '다음 →' }).click();
+  await page.locator('.hypothesis-btn').first().click();
+  await page.getByRole('button', { name: '설계안 비교 →' }).click();
 }
 async function finishRound(page, respIdx) {
-  await page.locator('.response-card').nth(respIdx).click();
+  await choosePlan(page, respIdx);
   await page.getByRole('button', { name: /가까운 빈 자리/ }).click();
-  if (await page.locator('.grid').count()) {
-    const g = await page.locator('.grid').boundingBox();
-    await page.mouse.click(g.x + 20, g.y + 20);
-  } else {
-    for (const n of [0, 1, 2]) await page.locator('.picker-layout .swatch').nth(n).click();
-  }
-  await page.getByRole('button', { name: /완성/ }).click();
+  await generateArtwork(page);
+  await page.getByRole('button', { name: '도시에 적용' }).click();
   await page.getByRole('button', { name: /반응을 다 봤어요/ }).click({ timeout: 10000 });
-  await page.locator('textarea').fill('열 글자가 넘는 성찰 문장을 써 봅니다.');
+  await page.locator('textarea').fill(review);
   await page.getByRole('button', { name: /제출/ }).click();
   await page.waitForTimeout(300);
 }
@@ -58,39 +55,37 @@ const noScroll = (page) => page.evaluate(() => { const m = document.querySelecto
     const { page } = await newPage(browser);
     await startNew(page, 'qa1');
     await playUntilResponse(page);
-    await page.locator('.response-card').nth(1).click();
+    await choosePlan(page, 1);
     await page.getByRole('button', { name: /가까운 빈 자리/ }).click();
-    const g = await page.locator('.grid').boundingBox();
-    await page.mouse.click(g.x + 20, g.y + 20);
-    await page.getByRole('button', { name: /완성/ }).click();
+    await generateArtwork(page);
+    await page.getByRole('button', { name: '도시에 적용' }).click();
     await page.getByRole('button', { name: /반응을 다 봤어요/ }).click({ timeout: 10000 });
     const guide = await page.locator('.guide-bubble').innerText();
     const preview = await page.locator('.story-marker.preview').count();
     await page.screenshot({ path: `${OUT}/qa1-unlock.png` });
-    await page.locator('textarea').fill('열 글자가 넘는 성찰 문장입니다.');
+    await page.locator('textarea').fill(review);
     await page.getByRole('button', { name: /제출/ }).click();
     const marker = await page.locator('button.story-marker').getAttribute('aria-label');
     ok('1 S01-r2 → S02', guide.includes('다른 이웃도') && preview === 1 && marker.includes('가게 주인'), `안내="${guide.trim().slice(0, 22)}", 미리보기 마커 ${preview}, 다음 마커="${marker}"`);
 
     // ---- 4. 성찰 9자 (S02 라운드에서)
     await playUntilResponse(page);
-    await page.locator('.response-card').first().click();
+    await choosePlan(page, 0);
     await page.getByRole('button', { name: /가까운 빈 자리/ }).click();
-    const g2 = await page.locator('.grid').boundingBox();
-    await page.mouse.click(g2.x + 20, g2.y + 20);
-    await page.getByRole('button', { name: /완성/ }).click();
+    await generateArtwork(page);
+    await page.getByRole('button', { name: '도시에 적용' }).click();
     await page.getByRole('button', { name: /반응을 다 봤어요/ }).click({ timeout: 10000 });
     await page.locator('textarea').fill('아홉글자입니다요');
     const dis = await page.getByRole('button', { name: /제출/ }).isDisabled();
     const hint = await page.locator('.count').innerText();
-    ok('4 성찰 9자', dis && hint.includes('한 문장이면 충분해요'), `제출 비활성=${dis}, 힌트="${hint}"`);
-    await page.locator('textarea').fill('열 글자가 넘는 성찰 문장입니다.');
+    ok('4 성찰 9자', dis && hint.includes('최소 30자'), `제출 비활성=${dis}, 힌트="${hint}"`);
+    await page.locator('textarea').fill(review);
     await page.getByRole('button', { name: /제출/ }).click();
     await page.waitForTimeout(300);
 
     // ---- 5. 디자인 중 새로고침
     await playUntilResponse(page);
-    await page.locator('.response-card').first().click();
+    await choosePlan(page, 0);
     await page.getByRole('button', { name: /가까운 빈 자리/ }).click();
     await page.waitForSelector('.step-design');
     const before = await page.evaluate(() => JSON.parse(localStorage.getItem('heartcity:v1:qa1')).completed.length);
@@ -107,34 +102,37 @@ const noScroll = (page) => page.evaluate(() => { const m = document.querySelecto
     const steps = [];
     await page.locator('button.story-marker').click();
     steps.push(['story', await noScroll(page)]);
-    await page.getByRole('button', { name: /건너뛰기/ }).click();
+    const skip = page.getByRole('button', { name: /건너뛰기/ });
+    if (await skip.count()) await skip.click();
     await page.getByRole('button', { name: '다음 →' }).click();
     steps.push(['emotion', await noScroll(page)]);
     await page.locator('.emotion-card').first().click();
     await page.locator('.evidence-btn').first().click();
-    await page.getByRole('button', { name: '다음 →' }).click();
+    await page.locator('.hypothesis-btn').first().click();
+    await page.getByRole('button', { name: '설계안 비교 →' }).click();
     steps.push(['response', await noScroll(page)]);
-    await page.locator('.response-card').nth(1).click(); // 공동 벽화(16×8)
+    await choosePlan(page, 1);
     await page.getByRole('button', { name: /가까운 빈 자리/ }).click();
     steps.push(['design-mural', await noScroll(page)]);
-    const cell = await page.locator('.grid .cell').first().boundingBox();
     await page.screenshot({ path: `${OUT}/qa8-design-650.png` });
-    // 터치 드래그 (pointerType=touch)
-    const g3 = await page.locator('.grid').boundingBox();
-    await page.evaluate(({ x, y, w }) => {
-      const grid = document.querySelector('.grid');
-      const ev = (type, cx) => grid.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: cx, clientY: y }));
-      ev('pointerdown', x);
-      for (let i = 1; i <= 10; i++) ev('pointermove', x + (w * i) / 12);
-      ev('pointerup', x + w * 0.85);
-    }, { x: g3.x + 5, y: g3.y + 5, w: g3.width });
-    const painted = await page.locator('.grid .cell[style]').count();
-    ok('터치 드래그 칠하기', painted >= 8, `pointerType=touch 드래그 후 칠해진 칸 ${painted}개, 셀 크기 ${Math.round(cell.width)}px(최소 28)`);
-    await page.getByRole('button', { name: /완성/ }).click();
+    const ink = page.locator('.studio-ink');
+    const blank = await ink.evaluate((canvas) => canvas.toDataURL());
+    const box = await ink.boundingBox();
+    const touch = await page.context().newCDPSession(page);
+    const x = Math.round(box.x + box.width * .14);
+    const y = Math.round(box.y + box.height * .34);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 10; i++) await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove', touchPoints: [{ x: x + i * 12, y: y + i * 3 }],
+    });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const painted = await ink.evaluate((canvas) => canvas.toDataURL());
+    ok('터치 드래그 그리기', blank !== painted, '터치 전후의 드로잉 레이어 비교');
+    await page.getByRole('button', { name: '도시에 적용' }).click();
     await page.getByRole('button', { name: /반응을 다 봤어요/ }).click({ timeout: 10000 });
     steps.push(['reflect', await noScroll(page)]);
     ok('8 1366×768 스크롤 없음', steps.every((s) => s[1]), steps.map((s) => `${s[0]}:${s[1] ? 'OK' : '스크롤'}`).join(', '));
-    await page.locator('textarea').fill('열 글자가 넘는 성찰 문장입니다.');
+    await page.locator('textarea').fill(review);
     await page.getByRole('button', { name: /제출/ }).click();
 
     // ---- 3. 에너지 0 → 비활성 + 안내 → 일기장 보완으로 회복
@@ -144,17 +142,20 @@ const noScroll = (page) => page.evaluate(() => { const m = document.querySelecto
     await page.getByRole('button', { name: /^qa1/ }).click();
     const g0 = await page.locator('.guide-bubble').innerText();
     await playUntilResponse(page);
-    const allDisabled = await page.locator('.response-card').evaluateAll((els) => els.every((e) => e.disabled));
+    const overBudget = (await page.locator('.resp-cost').allInnerTexts()).every((cost) => cost.includes('예산 초과'));
+    await page.locator('.response-card').first().click();
+    await page.getByRole('textbox', { name: '설계 판단 기록' }).fill(review);
+    const allDisabled = overBudget && await page.getByRole('button', { name: '지도에서 배치 →' }).isDisabled();
     const notice = await page.locator('.notice').innerText();
     await page.screenshot({ path: `${OUT}/qa3-energy0.png` });
-    await page.getByRole('button', { name: /마음 일기장 열기/ }).click();
+    await page.getByRole('button', { name: '일기장 열기' }).click();
     await page.getByRole('button', { name: /한 줄 덧붙이기/ }).first().click();
     await page.getByLabel('덧붙일 성찰').fill('다시 생각해 보니 할머니는 추억을 잃었어요');
     await page.getByRole('button', { name: '저장', exact: true }).click();
     await page.waitForTimeout(200);
     const e1 = await page.evaluate(() => JSON.parse(localStorage.getItem('heartcity:v1:qa1')).energy);
     const btnLeft = await page.getByRole('button', { name: /한 줄 덧붙이기/ }).count();
-    ok('3 에너지 0', allDisabled && notice.includes('성찰을 더 써 볼까요') && g0.includes('에너지가 부족') && e1 === 5, `응답 전부 비활성=${allDisabled}, 안내 OK, 보완 후 에너지 ${e1}, 남은 보완 버튼 ${btnLeft}개(라운드당 1회)`);
+    ok('3 에너지 0', allDisabled && notice.includes('평가를 보완') && g0.includes('에너지가 부족') && e1 === 5, `응답 전부 비활성=${allDisabled}, 안내 OK, 보완 후 에너지 ${e1}, 남은 보완 버튼 ${btnLeft}개(라운드당 1회)`);
     await page.getByRole('button', { name: '닫기', exact: true }).click();
 
     // ---- 7. heart → economy

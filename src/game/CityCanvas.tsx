@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { buildingName } from './buildings';
+import { FacilityInfo, facilityOverlays } from './FacilityLabels';
 import { allowedTiles, buildingAt, tileAt } from './city';
 import { gameStore, useGameState } from './useGame';
 import { drawCity, T } from './render';
@@ -14,6 +15,7 @@ export interface OverlayItem {
   dx?: number;
   node: ReactNode;
   characterId?: string;
+  buildingId?: string;
 }
 
 interface Props {
@@ -57,7 +59,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
   const sceneRef = useRef<ReturnType<typeof makeCityScene>>(null);
   const viewRef = useRef<SceneView>(defaultView);
   const itemsRef = useRef({ overlays, characters });
-  itemsRef.current = { overlays, characters };
+
   const [threeAvailable, setThreeAvailable] = useState(false);
   const [threePreferred, setThreePreferred] = useState(true);
   const useThree = threeAvailable && threePreferred;
@@ -74,6 +76,15 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
 
   const city = useGameState((s) => s.city);
   const placing = useGameState((s) => s.placing);
+  const [showFacilities, setShowFacilities] = useState(true);
+  const [inspectedId, inspect] = useState<string | null>(null);
+  const inspected = city?.buildings.find(({ id }) => id === inspectedId);
+  const buildings = city?.buildings;
+  const facilities = useMemo(() => showFacilities && buildings
+    ? facilityOverlays(buildings, inspectedId, inspect)
+    : [], [buildings, showFacilities, inspectedId]);
+  const mapOverlays = [...facilities, ...overlays];
+  itemsRef.current = { overlays: mapOverlays, characters };
 
   const allowed = useMemo(() => {
     if (!placing || !city) return null;
@@ -130,7 +141,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
           overlays.forEach((overlay, i) => {
             const item = world.children.item(i) as HTMLElement | null;
             if (!item) return;
-            const p = scene.project(overlay.tile, overlay.dx ?? 0, overlay.dy ?? 0, overlay.characterId);
+            const p = scene.project(overlay.tile, overlay.dx ?? 0, overlay.dy ?? 0, overlay.characterId, overlay.buildingId);
             item.style.left = `${p.x}px`;
             item.style.top = `${p.y}px`;
           });
@@ -246,6 +257,12 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
     setKeyboardTile(tile);
   };
 
+  const activateTile = (tile: Tile) => {
+    const { city, tool } = gameStore.get();
+    if (keyboardNavigation && city && !tool) inspect(buildingAt(city, tile.x, tile.y)?.id ?? null);
+    onTileClick(tile);
+  };
+
   const onMapKeyDown = (event: KeyboardEvent<HTMLCanvasElement>) => {
     const c = gameStore.get().city;
     if (!c || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -261,7 +278,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       event.preventDefault();
       if (!event.repeat) {
         showCursor(tile);
-        onTileClick(tile);
+        activateTile(tile);
       }
     }
   };
@@ -306,13 +323,13 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
             cursorRef.current = t;
             if (cursorFocusRef.current) showCursor(t);
           }
-          onTileClick(t);
+          activateTile(t);
         }}
       />
       {keyboardNavigation && (
         <>
           <p id={keyboardHelpId} className="sr-only">
-            방향키로 이동하고 Enter 또는 스페이스로 선택한 건설 도구를 사용하세요.
+            방향키로 이동하고 Enter 또는 스페이스로 건물 정보를 열거나 선택한 건설 도구를 사용합니다.
           </p>
           <p className={keyboardTile ? 'map-keyboard-hint' : 'sr-only'} role="status">
             {keyboardTile && (
@@ -324,23 +341,23 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
           </p>
         </>
       )}
-      {threeAvailable && (
-        <div className="city-view-tools" role="group" aria-label="지도 시점">
-          {useThree && (
-            <>
-              <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, angle: viewRef.current.angle - Math.PI / 9 }; }} aria-label="왼쪽으로 회전">↶</button>
-              <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, angle: viewRef.current.angle + Math.PI / 9 }; }} aria-label="오른쪽으로 회전">↷</button>
-              <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.min(2.3, viewRef.current.zoom * 1.2) }; }} aria-label="지도 확대">+</button>
-              <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.max(.7, viewRef.current.zoom / 1.2) }; }} aria-label="지도 축소">−</button>
-              <button type="button" onClick={() => { viewRef.current = defaultView; }} aria-label="지도 시점 초기화">⌂</button>
-            </>
-          )}
-          <button type="button" onClick={() => setThreePreferred((previous) => !previous)} aria-label={useThree ? '2D 지도로 보기' : '3D 지도로 보기'}>{useThree ? '2D' : '3D'}</button>
-        </div>
-      )}
+      {inspected && <FacilityInfo building={inspected} onClose={() => inspect(null)} />}
+      <div className="city-view-tools" role="group" aria-label="지도 시점">
+        {useThree && (
+          <>
+            <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, angle: viewRef.current.angle - Math.PI / 9 }; }} aria-label="왼쪽으로 회전">↶</button>
+            <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, angle: viewRef.current.angle + Math.PI / 9 }; }} aria-label="오른쪽으로 회전">↷</button>
+            <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.min(2.3, viewRef.current.zoom * 1.2) }; }} aria-label="지도 확대">+</button>
+            <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.max(.7, viewRef.current.zoom / 1.2) }; }} aria-label="지도 축소">−</button>
+            <button type="button" onClick={() => { viewRef.current = defaultView; }} aria-label="지도 시점 초기화">⌂</button>
+          </>
+        )}
+        <button type="button" className="facility-toggle" aria-pressed={showFacilities} onClick={() => setShowFacilities(!showFacilities)}>시설 이름</button>
+        {threeAvailable && <button type="button" onClick={() => setThreePreferred((previous) => !previous)} aria-label={useThree ? '2D 지도로 보기' : '3D 지도로 보기'}>{useThree ? '2D' : '3D'}</button>}
+      </div>
       <div className="overlay-layer">
         <div ref={worldRef} className="overlay-world">
-          {overlays.map((o) => (
+          {mapOverlays.map((o) => (
             <div
               key={o.id}
               className="overlay-item"

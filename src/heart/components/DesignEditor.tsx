@@ -1,394 +1,297 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { COLOR_FEELINGS, COOL_COLORS, NEUTRAL_COLORS, WARM_COLORS, emotionInfo } from '../emotions';
-import type { Emotion, RoundDesign } from '../types';
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  contrastRatio, MOTIFS, normalizeSeed, PALETTES, renderBase, renderInk, SURFACE_NAMES,
+  type Artwork, type ArtSurface, type Colors, type Composition, type Mark, type Motif, type Point, type StudioDraft, type Tool,
+} from '../artStudio';
+import type { RoundDesign } from '../types';
+import './studio.css';
 
-export type Cells = (string | null)[];
-export type Target = 'wall' | 'mural' | 'sign';
+const TOOLS: [Tool, string][] = [
+  ['pen', '펜'], ['marker', '마커'], ['eraser', '지우개'], ['line', '직선'], ['ellipse', '타원'], ['text', '문자'],
+];
+const ROLES = ['바탕색', '보조색', '강조색'];
+const DEFAULT_COMPOSITION: Composition = { motif: 'contours', seed: 251, density: 3 };
+const START: Artwork = { colors: PALETTES[0].colors, composition: null, marks: [] };
 
-export const DIMS: Record<Target, [number, number]> = { mural: [16, 8], wall: [8, 8], sign: [12, 6] };
-export const EMPTY_BG: Record<Target, string> = { mural: '#F3EDE2', wall: '#FFF8EE', sign: '#FAF3DD' };
-
-type StampKey = 'heart' | 'wave' | 'flower' | 'star';
-const STAMPS: Record<StampKey, { label: string; emoji: string; mask: number[][] }> = {
-  heart: { label: '하트', emoji: '❤️', mask: [[1, 0, 1], [1, 1, 1], [0, 1, 0]] },
-  wave: { label: '물결', emoji: '🌊', mask: [[0, 0, 0], [1, 0, 1], [0, 1, 0]] },
-  flower: { label: '꽃', emoji: '🌸', mask: [[0, 1, 0], [1, 2, 1], [0, 1, 0]] },
-  star: { label: '별', emoji: '⭐', mask: [[1, 0, 1], [0, 1, 0], [1, 0, 1]] },
-};
-
-type Tool = 'brush' | 'fill' | 'eraser' | 'stamp';
-const HISTORY_MAX = 20;
-
-/** 그리드 → dataUrl (픽셀 아트: 셀당 16px, 스무딩 끔, webp 0.8) */
-export function renderCells(cells: Cells, cols: number, rows: number, bg: string): string {
-  const px = 16;
-  const c = document.createElement('canvas');
-  c.width = cols * px;
-  c.height = rows * px;
-  const ctx = c.getContext('2d');
-  if (!ctx) return '';
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, c.width, c.height);
-  cells.forEach((col, i) => {
-    if (!col) return;
-    ctx.fillStyle = col;
-    ctx.fillRect((i % cols) * px, Math.floor(i / cols) * px, px, px);
-  });
-  const webp = c.toDataURL('image/webp', 0.8);
-  return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png');
+interface History {
+  past: Artwork[];
+  current: Artwork;
+  future: Artwork[];
 }
+const HISTORY_LIMIT = 24;
 
-export function floodFill(cells: Cells, cols: number, rows: number, start: number, color: string | null): Cells {
-  const target = cells[start];
-  if (target === color) return cells;
-  const out = [...cells];
-  const stack = [start];
-  while (stack.length) {
-    const i = stack.pop()!;
-    if (out[i] !== target) continue;
-    out[i] = color;
-    const x = i % cols;
-    const y = Math.floor(i / cols);
-    if (x > 0) stack.push(i - 1);
-    if (x < cols - 1) stack.push(i + 1);
-    if (y > 0) stack.push(i - cols);
-    if (y < rows - 1) stack.push(i + cols);
-  }
-  return out;
-}
+const withinCanvas = (n: number) => Math.min(1, Math.max(0, n));
 
-export function Palette({
-  selected,
-  onPick,
-  multi,
-}: {
-  selected: string[];
-  onPick: (c: string) => void;
-  multi?: boolean;
-}) {
-  const group = (title: string, colors: string[]) => (
-    <div className="pal-group">
-      <div className="pal-title">{title}</div>
-      <div className="pal-row">
-        {colors.map((c) => {
-          const on = selected.includes(c);
-          return (
-            <button
-              key={c}
-              className={`swatch ${on ? 'on' : ''}`}
-              style={{ background: c }}
-              title={COLOR_FEELINGS[c]}
-              aria-label={COLOR_FEELINGS[c]}
-              aria-pressed={on}
-              onClick={() => onPick(c)}
-            >
-              {on && multi && <span className="sw-check">✓</span>}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-  return (
-    <div className="palette">
-      {group('🔥 따뜻한 색', WARM_COLORS)}
-      {group('💧 차가운 색', COOL_COLORS)}
-      {group('⚪ 중립 색', NEUTRAL_COLORS)}
-    </div>
-  );
-}
-
-function EmotionBadge({ emotion }: { emotion: Emotion }) {
-  const e = emotionInfo(emotion);
-  return (
-    <div className="emotion-badge">
-      내가 ②에서 고른 감정:{' '}
-      <b>
-        {e.emoji} {e.key}
-      </b>
-    </div>
-  );
-}
-
-function ReasonInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return (
-    <label className="reason">
-      <span>이 색을 고른 이유 (선택)</span>
-      <input maxLength={30} value={value} onChange={(e) => onChange(e.target.value)} placeholder="예: 할머니 마음이 따뜻해지길 바라서" />
-      <small>{[...value].length}/30</small>
-    </label>
-  );
-}
-
-/** designTarget이 none일 때: 색 3개 고르기 → 건물 틴트 */
-export function PalettePicker({ emotion, onDone }: { emotion: Emotion; onDone: (d: RoundDesign) => void }) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const [reason, setReason] = useState('');
-  const toggle = (c: string) =>
-    setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : p.length >= 3 ? [...p.slice(1), c] : [...p, c]));
-  return (
-    <div className="step step-design">
-      <EmotionBadge emotion={emotion} />
-      <p className="q">이 공간에 어울리는 색 3개를 골라 주세요.</p>
-      <div className="picker-layout">
-        <Palette selected={picked} onPick={toggle} multi />
-        <div className="picker-preview" aria-label="고른 색 미리보기">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="pv-swatch" style={{ background: picked[i] ?? 'transparent' }}>
-              {picked[i] ? COLOR_FEELINGS[picked[i]]?.split(' · ')[1] : '?'}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="step-foot">
-        <ReasonInput value={reason} onChange={setReason} />
-        <button
-          className="btn btn-primary"
-          disabled={picked.length < 3}
-          onClick={() => onDone({ palette: picked, pattern: '', dataUrl: '', reason: reason.trim() || undefined })}
-        >
-          완성 ✓
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** ④ 직접 디자인: 그리드 픽셀 에디터 */
 export function DesignEditor({
-  target,
-  emotion,
-  initial,
-  onChange,
-  onDone,
+  target, initial, brief, onChange, onDone,
 }: {
-  target: Target;
-  emotion: Emotion;
-  initial?: Cells;
-  onChange?: (cells: Cells) => void;
-  onDone: (d: RoundDesign) => void;
+  target: ArtSurface;
+  initial?: StudioDraft;
+  brief: string;
+  onChange: (draft: StudioDraft) => void;
+  onDone: (design: RoundDesign) => void;
 }) {
-  const [cols, rows] = DIMS[target];
-  const [cells, setCells] = useState<Cells>(() =>
-    initial && initial.length === cols * rows ? initial : Array(cols * rows).fill(null),
-  );
-  const [history, setHistory] = useState<Cells[]>([]);
-  const [tool, setTool] = useState<Tool>('brush');
-  const [stamp, setStamp] = useState<StampKey>('heart');
-  const [color, setColor] = useState<string>(WARM_COLORS[1]);
-  const [stamps, setStamps] = useState<Set<StampKey>>(new Set());
-  const [reason, setReason] = useState('');
-  const [confirmClear, setConfirmClear] = useState(false);
-  const [size, setSize] = useState(32);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const gridRef = useRef<HTMLDivElement>(null);
-  const drawing = useRef(false);
-  const cellsRef = useRef(cells);
-  cellsRef.current = cells;
+  const [state, setState] = useState<History>(() => ({ past: [], current: initial ?? START, future: [] }));
+  const artwork = state.current;
+  const [settings, setSettings] = useState<Composition>(initial?.composition ?? DEFAULT_COMPOSITION);
+  const [caption, setCaption] = useState(initial?.caption ?? '');
+  const [tool, setTool] = useState<Tool>('pen');
+  const [slot, setSlot] = useState(2);
+  const [size, setSize] = useState(8);
+  const [text, setText] = useState('');
+  const [keyboardPoint, setKeyboardPoint] = useState<Point | null>(null);
+  const base = useRef<HTMLCanvasElement>(null);
+  const ink = useRef<HTMLCanvasElement>(null);
+  const active = useRef<{ pointer: number; mark: Mark }>();
+  const frame = useRef(0);
+  const width = 640;
+  const height = target === 'wall' ? 400 : 320;
+  const hasArt = artwork.composition !== null || artwork.marks.some(({ tool }) => tool !== 'eraser');
 
-  useEffect(() => onChange?.(cells), [cells, onChange]);
+  useEffect(() => onChange({ ...artwork, caption }), [artwork, caption, onChange]);
+  useEffect(() => {
+    if (base.current) renderBase(base.current, artwork.colors, artwork.composition);
+  }, [artwork.colors, artwork.composition]);
+  useEffect(() => {
+    if (ink.current) renderInk(ink.current, artwork.marks);
+  }, [artwork.marks]);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  useLayoutEffect(() => {
-    const el = boxRef.current;
-    if (!el) return;
-    const measure = () => {
-      const w = el.clientWidth - 4;
-      const h = el.clientHeight - 4;
-      setSize(Math.max(28, Math.min(52, Math.floor(Math.min(w / cols, h / rows)))));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [cols, rows]);
+  function commit(next: Artwork) {
+    setState((current) => ({
+      past: [...current.past.slice(1 - HISTORY_LIMIT), current.current],
+      current: next, future: [],
+    }));
+  }
 
-  const pushHistory = () => setHistory((h) => [...h.slice(-(HISTORY_MAX - 1)), cellsRef.current]);
-
-  const indexAt = (clientX: number, clientY: number): number | null => {
-    const g = gridRef.current;
-    if (!g) return null;
-    const r = g.getBoundingClientRect();
-    const x = Math.floor(((clientX - r.left) / r.width) * cols);
-    const y = Math.floor(((clientY - r.top) / r.height) * rows);
-    if (x < 0 || y < 0 || x >= cols || y >= rows) return null;
-    return y * cols + x;
-  };
-
-  const paint = (i: number, continuing: boolean) => {
-    setCells((prev) => {
-      if (tool === 'brush' || tool === 'eraser') {
-        const v = tool === 'brush' ? color : null;
-        if (prev[i] === v) return prev;
-        const out = [...prev];
-        out[i] = v;
-        return out;
-      }
-      if (continuing) return prev;
-      if (tool === 'fill') return floodFill(prev, cols, rows, i, color);
-      // stamp
-      const out = [...prev];
-      const cx = i % cols;
-      const cy = Math.floor(i / cols);
-      STAMPS[stamp].mask.forEach((row, dy) =>
-        row.forEach((m, dx) => {
-          const x = cx + dx - 1;
-          const y = cy + dy - 1;
-          if (!m || x < 0 || y < 0 || x >= cols || y >= rows) return;
-          out[y * cols + x] = m === 2 ? '#F6BD60' : color;
-        }),
-      );
-      return out;
+  function undo() {
+    setState((current) => {
+      const previous = current.past[current.past.length - 1];
+      if (!previous) return current;
+      return { past: current.past.slice(0, -1), current: previous, future: [current.current, ...current.future] };
     });
-    if (tool === 'stamp' && !continuing) setStamps((s) => new Set(s).add(stamp));
-  };
+  }
 
-  const undo = () => {
-    if (history.length === 0) return;
-    setCells(history[history.length - 1]);
-    setHistory(history.slice(0, -1));
-  };
+  function redo() {
+    setState((current) => {
+      const next = current.future[0];
+      if (!next) return current;
+      return { past: [...current.past, current.current], current: next, future: current.future.slice(1) };
+    });
+  }
 
-  const finish = () => {
-    const used = Array.from(new Set(cells.filter((c): c is string => !!c)));
+  function refreshDrawing() {
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => {
+      if (ink.current) renderInk(ink.current, artwork.marks, active.current?.mark);
+    });
+  }
+
+  function pointAt(event: PointerEvent<HTMLCanvasElement>): Point {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    return { x: withinCanvas((event.clientX - bounds.left) / bounds.width), y: withinCanvas((event.clientY - bounds.top) / bounds.height) };
+  }
+
+  function createMark(point: Point): Mark {
+    return { tool, points: [point], color: artwork.colors[slot], width: size, text: text.trim() };
+  }
+
+  function start(event: PointerEvent<HTMLCanvasElement>) {
+    if (active.current || event.button !== 0 || (tool === 'text' && !text.trim())) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    active.current = { pointer: event.pointerId, mark: createMark(pointAt(event)) };
+    refreshDrawing();
+  }
+
+  function move(event: PointerEvent<HTMLCanvasElement>) {
+    const draft = active.current;
+    if (!draft || draft.pointer !== event.pointerId) return;
+    const points = draft.mark.points;
+    const point = pointAt(event);
+    if (draft.mark.tool === 'text') return;
+    if (draft.mark.tool === 'line' || draft.mark.tool === 'ellipse') points[1] = point;
+    else {
+      const previous = points[points.length - 1];
+      if (Math.hypot(point.x - previous.x, point.y - previous.y) < .002) return;
+      points.push(point);
+    }
+    refreshDrawing();
+  }
+
+  function finishStroke(event: PointerEvent<HTMLCanvasElement>, save: boolean) {
+    if (active.current?.pointer !== event.pointerId) return;
+    if (save) move(event);
+    const { mark } = active.current;
+    active.current = undefined;
+    cancelAnimationFrame(frame.current);
+    if (save) commit({ ...artwork, marks: [...artwork.marks, mark] });
+    else refreshDrawing();
+  }
+
+  function keyDraw(event: KeyboardEvent<HTMLCanvasElement>) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+      return;
+    }
+    const point = keyboardPoint ?? { x: .5, y: .5 };
+    const offsets: Record<string, Point> = { ArrowLeft: { x: -.025, y: 0 }, ArrowRight: { x: .025, y: 0 }, ArrowUp: { x: 0, y: -.025 }, ArrowDown: { x: 0, y: .025 } };
+    const delta = offsets[event.key];
+    if (delta) {
+      event.preventDefault();
+      setKeyboardPoint({ x: withinCanvas(point.x + delta.x), y: withinCanvas(point.y + delta.y) });
+    } else if ((event.key === ' ' || event.key === 'Enter') && (tool !== 'text' || text.trim())) {
+      event.preventDefault();
+      const mark = createMark(point);
+      if (tool === 'line' || tool === 'ellipse') mark.points.push({ x: withinCanvas(point.x + .15), y: withinCanvas(point.y + .14) });
+      commit({ ...artwork, marks: [...artwork.marks, mark] });
+    }
+  }
+
+  function composite() {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d')!;
+    if (base.current && ink.current) {
+      ctx.drawImage(base.current, 0, 0);
+      ctx.drawImage(ink.current, 0, 0);
+    }
+    return canvas;
+  }
+
+  function download() {
+    composite().toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'maeum-city-artwork.png';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+
+  function finish() {
     onDone({
-      palette: used,
-      pattern: Array.from(stamps).join(','),
-      dataUrl: renderCells(cells, cols, rows, EMPTY_BG[target]),
-      reason: reason.trim() || undefined,
+      palette: artwork.colors,
+      pattern: artwork.composition ? `studio:${artwork.composition.motif}:${artwork.composition.seed}:${artwork.composition.density}` : 'studio:manual',
+      dataUrl: hasArt ? composite().toDataURL('image/webp', .78) : '',
+      reason: caption.trim() || undefined,
     });
-  };
+  }
 
-  const tools: { key: Tool; icon: string; label: string }[] = [
-    { key: 'brush', icon: '🖌️', label: '붓' },
-    { key: 'fill', icon: '🪣', label: '채우기' },
-    { key: 'eraser', icon: '🧽', label: '지우개' },
-  ];
-  const targetName = target === 'mural' ? '벽화' : target === 'wall' ? '외벽' : '안내판';
-  const empty = cells.every((c) => !c);
+  function editColor(index: number, color: string) {
+    const colors = [...artwork.colors] as Colors;
+    colors[index] = color;
+    commit({ ...artwork, colors });
+  }
+
+  function generate() {
+    const seed = normalizeSeed(settings.seed);
+    setSettings({ ...settings, seed });
+    commit({ ...artwork, composition: { ...settings, seed } });
+  }
 
   return (
-    <div className="step step-design">
-      <div className="design-head">
-        <EmotionBadge emotion={emotion} />
-        <span className="hint">
-          {targetName}을(를) 직접 칠해 주세요 ({cols}×{rows})
-        </span>
-      </div>
-      <div className="editor">
-        <div className="editor-canvas" ref={boxRef}>
-          <div
-            ref={gridRef}
-            className="grid"
-            role="img"
-            aria-label={`${targetName} 그리기 칸 ${cols}×${rows}`}
-            style={{
-              gridTemplateColumns: `repeat(${cols}, ${size}px)`,
-              gridTemplateRows: `repeat(${rows}, ${size}px)`,
-              background: EMPTY_BG[target],
-            }}
-            onPointerDown={(e) => {
-              const i = indexAt(e.clientX, e.clientY);
-              if (i === null) return;
-              try {
-                e.currentTarget.setPointerCapture(e.pointerId);
-              } catch {
-                /* 일부 환경에서 포인터 캡처 불가 — 그리기는 계속 */
-              }
-              drawing.current = true;
-              pushHistory();
-              paint(i, false);
-            }}
-            onPointerMove={(e) => {
-              if (!drawing.current) return;
-              const i = indexAt(e.clientX, e.clientY);
-              if (i !== null) paint(i, true);
-            }}
-            onPointerUp={() => {
-              drawing.current = false;
-            }}
-            onPointerCancel={() => {
-              drawing.current = false;
-            }}
-          >
-            {cells.map((c, i) => (
-              <div key={i} className="cell" style={c ? { background: c } : undefined} />
+    <div className="studio step-design">
+      <header className="studio-header">
+        <div><h3>{SURFACE_NAMES[target]}</h3><p>{brief}</p></div>
+        <button type="button" className="studio-button" disabled={!hasArt} onClick={download}>PNG 저장</button>
+      </header>
+      <div className="studio-layout">
+        <div className="studio-workspace">
+          <div className="studio-toolbar" role="group" aria-label="그리기 도구">
+            {TOOLS.map(([id, label]) => (
+              <button key={id} type="button" className="studio-button" aria-pressed={tool === id} onClick={() => setTool(id)}>{label}</button>
             ))}
           </div>
+          <div className="studio-board">
+            <div className="studio-paper" style={{ aspectRatio: `${width} / ${height}`, maxWidth: `min(100%, calc(44dvh * ${width / height}))` }}>
+              <canvas ref={base} width={width} height={height} aria-hidden="true" />
+              <canvas ref={ink} width={width} height={height} className="studio-ink" tabIndex={0} aria-label="작품 그리기"
+                aria-describedby="studio-drawing-help"
+                onPointerDown={start} onPointerMove={move} onPointerUp={(event) => finishStroke(event, true)}
+                onLostPointerCapture={(event) => finishStroke(event, false)}
+                onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) setKeyboardPoint({ x: .5, y: .5 }); }}
+                onBlur={() => setKeyboardPoint(null)} onKeyDown={keyDraw} />
+              {keyboardPoint && <span className="studio-crosshair" aria-hidden="true"
+                style={{ left: `${keyboardPoint.x * 100}%`, top: `${keyboardPoint.y * 100}%` }} />}
+            </div>
+          </div>
+          <p id="studio-drawing-help" className="sr-only">방향키로 위치를 옮기고 Enter로 현재 도구를 적용합니다. Ctrl 또는 Command와 Z로 되돌립니다.</p>
+          <div className="studio-toolbar studio-status">
+            <label>굵기 <input type="range" min={2} max={28} value={size} onChange={(event) => setSize(Number(event.target.value))} /> <output>{size}</output></label>
+            <button type="button" className="studio-button" disabled={!state.past.length} onClick={undo}>되돌리기</button>
+            <button type="button" className="studio-button" disabled={!state.future.length} onClick={redo}>다시 실행</button>
+            <button type="button" className="studio-button" disabled={!artwork.marks.length}
+              onClick={() => commit({ ...artwork, marks: [] })}>손그림 지우기</button>
+          </div>
+          {tool === 'text' && (
+            <label className="studio-text">넣을 문구 <input maxLength={28} value={text}
+              onChange={(event) => setText(event.target.value)} placeholder="입력하고 그림에서 삽입할 위치를 선택하세요." /></label>
+          )}
         </div>
-        <div className="editor-tools">
-          <div className="tool-row" role="toolbar" aria-label="그리기 도구">
-            {tools.map((t) => (
-              <button
-                key={t.key}
-                className={`tbtn ${tool === t.key ? 'on' : ''}`}
-                aria-pressed={tool === t.key}
-                onClick={() => setTool(t.key)}
-              >
-                <span aria-hidden="true">{t.icon}</span> {t.label}
-              </button>
-            ))}
-          </div>
-          <div className="tool-row" role="toolbar" aria-label="문양 스탬프">
-            {(Object.keys(STAMPS) as StampKey[]).map((k) => (
-              <button
-                key={k}
-                className={`tbtn ${tool === 'stamp' && stamp === k ? 'on' : ''}`}
-                aria-pressed={tool === 'stamp' && stamp === k}
-                onClick={() => {
-                  setTool('stamp');
-                  setStamp(k);
-                }}
-              >
-                <span aria-hidden="true">{STAMPS[k].emoji}</span> {STAMPS[k].label}
-              </button>
-            ))}
-          </div>
-          <Palette
-            selected={[color]}
-            onPick={(c) => {
-              setColor(c);
-              if (tool === 'eraser') setTool('brush');
-            }}
-          />
-          <div className="tool-row">
-            <button className="tbtn" onClick={undo} disabled={history.length === 0}>
-              ↩️ 되돌리기
-            </button>
-            {!confirmClear ? (
-              <button className="tbtn" onClick={() => setConfirmClear(true)} disabled={empty}>
-                🗑️ 전체 지우기
-              </button>
-            ) : (
-              <span className="confirm">
-                정말 지울까요?
-                <button
-                  className="tbtn danger"
-                  onClick={() => {
-                    pushHistory();
-                    setCells(Array(cols * rows).fill(null));
-                    setConfirmClear(false);
-                  }}
-                >
-                  지우기
-                </button>
-                <button className="tbtn" onClick={() => setConfirmClear(false)}>
-                  취소
-                </button>
-              </span>
-            )}
-          </div>
-        </div>
+        <aside className="studio-settings" aria-label="작품 설정">
+          <fieldset>
+            <legend>색과 재료</legend>
+            <label className="studio-setting">색 조합
+              <select value={PALETTES.findIndex((set) => set.colors.every((color, i) => color === artwork.colors[i]))}
+                onChange={(event) => { const next = PALETTES[Number(event.target.value)]; if (next) commit({ ...artwork, colors: next.colors }); }}>
+                <option value="-1" disabled>사용자 지정</option>
+                {PALETTES.map((item, i) => <option key={item.name} value={i}>{item.name}</option>)}
+              </select>
+            </label>
+            <div className="studio-colors">
+              {artwork.colors.map((color, index) => (
+                <div key={ROLES[index]}>
+                  <input type="color" aria-label={`${ROLES[index]} 편집`} value={color}
+                    onChange={(event) => editColor(index, event.target.value)} />
+                  <button type="button" className="studio-button" aria-pressed={slot === index} onClick={() => setSlot(index)}>{ROLES[index]}</button>
+                </div>
+              ))}
+            </div>
+            {target === 'sign' && <p className="studio-contrast">선택한 색과 바탕의 명암비 <b>{contrastRatio(artwork.colors[0], artwork.colors[slot]).toFixed(1)}:1</b></p>}
+          </fieldset>
+          <fieldset>
+            <legend>구도 생성</legend>
+            <label className="studio-setting">구도
+              <select aria-label="구도" value={settings.motif} onChange={(event) => setSettings({ ...settings, motif: event.target.value as Motif })}>
+                {Object.entries(MOTIFS).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+              </select>
+            </label>
+            <label className="studio-setting">밀도
+              <input type="range" min={1} max={5} value={settings.density}
+                onChange={(event) => setSettings({ ...settings, density: Number(event.target.value) })} />
+            </label>
+            <div className="studio-seed-row">
+              <label className="studio-setting">시드
+                <input type="number" aria-label="시드" min={1} max={999999} value={settings.seed || ''} onChange={(event) =>
+                  setSettings({ ...settings, seed: Number(event.target.value) })} />
+              </label>
+              <button type="button" className="studio-button" onClick={() => setSettings({
+                ...settings, seed: Math.floor(Math.random() * 999999) + 1,
+              })}>새 시드</button>
+            </div>
+            <div className="studio-toolbar">
+              <button type="button" className="studio-button studio-generate" onClick={generate}>바탕 생성</button>
+              <button type="button" className="studio-button" disabled={!artwork.composition}
+                onClick={() => commit({ ...artwork, composition: null })}>생성 바탕 제거</button>
+            </div>
+            <p className="studio-generated" aria-live="polite">
+              {artwork.composition ? `${MOTIFS[artwork.composition.motif]} · 시드 ${artwork.composition.seed}` : '그림 아래에 생성 바탕을 깔 수 있습니다.'}
+            </p>
+          </fieldset>
+        </aside>
       </div>
-      <div className="step-foot">
-        <ReasonInput value={reason} onChange={setReason} />
-        <div className="row-gap">
-          {empty && <span className="hint">한 칸 이상 칠해 주세요.</span>}
-          <button className="btn btn-primary" disabled={empty} onClick={finish}>
-            완성 ✓
-          </button>
-        </div>
-      </div>
+      <footer className="studio-footer">
+        <label className="studio-text">작품 설명 <input maxLength={100} value={caption}
+          onChange={(event) => setCaption(event.target.value)} placeholder="색과 구도가 이 장소에서 어떤 역할을 하나요? (선택)" /></label>
+        <button type="button" className="btn btn-primary" disabled={!hasArt && target !== 'none'} onClick={finish}>도시에 적용</button>
+      </footer>
     </div>
   );
 }

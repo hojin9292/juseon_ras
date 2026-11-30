@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { BRIEFS } from '../designBriefs';
 import { gameStore } from '../../game/gameStore';
 import { Modal } from '../../ui/Modal';
 import { COLOR_FEELINGS, EMOTIONS, emotionInfo } from '../emotions';
@@ -89,6 +90,8 @@ export function Diary() {
                   {e.emoji} {e.key} <IntensityBar n={r.intensity} />
                 </div>
                 <div className="diary-resp">{resp?.label}</div>
+                {r.hypothesisIdx !== undefined && <p className="diary-reason">가설 · {BRIEFS[r.storyId]?.readings[r.hypothesisIdx]?.claim}</p>}
+                {r.decisionNote && <p className="diary-reason">판단 · {r.decisionNote}</p>}
                 <ArtThumb design={r.design} alt={`${story?.resident.title}에게 만든 작품`} />
                 {r.design.reason && <p className="diary-reason">🎨 {r.design.reason}</p>}
                 <p className="diary-reflection">✍️ {r.reflection}</p>

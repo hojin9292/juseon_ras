@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import { BRIEFS } from '../../designBriefs';
 import { RESIDENTS, residentTitle } from '../../residents';
 import { ResidentPortrait } from '../ResidentPortrait';
 import { getStory } from '../../stories';
-import { reflectionBonus } from '../../storyEngine';
 import type { Reaction, Story } from '../../types';
 import { draftReactions, goStep, submitReflection, useHeart } from '../../hooks/useHeartStore';
 import { SpeakButton } from './StoryStep';
@@ -16,7 +16,7 @@ export function ReflectStep({ story }: { story: Story }) {
   const previewUnlockId = useHeart((s) => s.previewUnlockId);
   const reactions = draftReactions();
   const len = [...text.trim()].length;
-  const bonus = reflectionBonus(text);
+  const prompt = BRIEFS[story.id].review;
   const unlocked = previewUnlockId ? getStory(previewUnlockId) : null;
   return (
     <div className="step step-reflect">
@@ -43,25 +43,25 @@ export function ReflectStep({ story }: { story: Story }) {
       )}
       <label className="reflect-box">
         <span className="q">
-          {story.reflectionPrompt} <SpeakButton text={story.reflectionPrompt} label="질문 듣기" />
+          {prompt} <SpeakButton text={prompt} label="질문 듣기" />
         </span>
         <textarea
           value={text}
           maxLength={200}
           rows={3}
           onChange={(e) => setText(e.target.value)}
-          placeholder="내 생각을 한두 문장으로 적어 보세요."
+          placeholder="관찰된 반응, 남은 문제, 다음에 확인할 기준을 연결해 작성하세요."
         />
         <span className="count">
-          {len}/200 {len < 10 ? '· 한 문장이면 충분해요.' : bonus === 15 ? '· 💗+15' : '· 💗+10 (30자 이상이면 +15)'}
+          {len}/200 · 최소 30자
         </span>
       </label>
       <div className="step-foot">
         <button className="btn btn-ghost" onClick={() => goStep('design')}>
           ← 디자인 다시 보기
         </button>
-        <button className="btn btn-primary" disabled={len < 10} onClick={() => submitReflection(text)}>
-          제출하고 마음 에너지 받기 💗
+        <button className="btn btn-primary" disabled={len < 30} onClick={() => submitReflection(text)}>
+          평가 제출
         </button>
       </div>
     </div>

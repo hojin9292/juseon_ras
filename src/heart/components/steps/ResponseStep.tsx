@@ -1,58 +1,47 @@
-import { HEART_LOOKS } from '../../../game/buildings';
+import { BRIEFS } from '../../designBriefs';
 import { canSupplementAny } from '../../storyEngine';
 import type { HeartSave, Story } from '../../types';
-import { chooseResponse, closeRound, goStep, openPanel } from '../../hooks/useHeartStore';
+import { chooseResponse, closeRound, goStep, openPanel, setDecision, type RoundDraft } from '../../hooks/useHeartStore';
 
-/** ③ 공간으로 응답: 3가지 중 선택 → 지도 배치 모드 */
-export function ResponseStep({ story, save }: { story: Story; save: HeartSave }) {
+export function ResponseStep({ story, save, round }: { story: Story; save: HeartSave; round: RoundDraft }) {
   const affordable = (cost: number) => story.final || cost <= save.energy;
-  const none = story.responses.every((r) => !affordable(r.cost));
+  const candidate = story.responses.find((item) => item.id === round.candidateId);
+  const note = round.decisionNote ?? '';
+  const ready = !!candidate && affordable(candidate.cost) && [...note.trim()].length >= 16;
+  const brief = BRIEFS[story.id];
   return (
-    <div className="step step-response">
-      <p className="q">어떤 공간으로 마음에 답해 볼까요?</p>
-      <div className="response-grid">
-        {story.responses.map((r) => {
-          const ok = affordable(r.cost);
+    <div className="step critical-step step-response">
+      <p className="case-context">{brief.conflict}</p>
+      <fieldset className="response-grid">
+        <legend className="q">세 설계안의 효과와 남는 문제</legend>
+        {story.responses.map((item) => {
+          const tradeoff = brief.options[item.id as keyof typeof brief.options];
+          const ok = affordable(item.cost);
           return (
-            <button
-              key={r.id}
-              className="response-card"
-              disabled={!ok}
-              title={ok ? r.desc : `마음 에너지가 부족해요 (필요 💗${r.cost}, 지금 💗${save.energy})`}
-              onClick={() => chooseResponse(r.id)}
-            >
-              <span className="resp-icon" aria-hidden="true">
-                {HEART_LOOKS[r.buildType]?.emoji}
-              </span>
-              <span className="resp-label">{r.label}</span>
-              <span className="resp-desc">{r.desc}</span>
-              <span className="resp-cost">{story.final ? '💗 0 (나를 위한 공간)' : `💗 ${r.cost}`}</span>
-              {!ok && <span className="resp-lack">에너지 부족</span>}
+            <button key={item.id} className="response-card" type="button"
+              aria-pressed={candidate?.id === item.id} onClick={() => setDecision(item.id, note)}>
+              <span className="resp-cost">에너지 {item.cost}{!ok && ' · 예산 초과'}</span>
+              <strong className="resp-label">{item.label.replace(/^[^가-힣A-Za-z0-9"']+\s*/u, '')}</strong>
+              <span className="tradeoff"><b>기대 효과</b>{tradeoff.gain}</span>
+              <span className="tradeoff"><b>남는 문제</b>{tradeoff.cost}</span>
             </button>
           );
         })}
-      </div>
-      {none && (
-        <div className="notice" role="status">
-          이전 주민 이야기를 돌아보며 성찰을 더 써 볼까요?
-          {canSupplementAny(save) && (
-            <button
-              className="btn btn-secondary"
-              onClick={() => {
-                closeRound();
-                openPanel('diary');
-              }}
-            >
-              📔 마음 일기장 열기
-            </button>
-          )}
-        </div>
+      </fieldset>
+      {story.responses.every((item) => !affordable(item.cost)) && canSupplementAny(save) && (
+        <p className="notice">설계 비용을 충당하려면 이전 라운드의 평가를 보완하세요.
+          <button className="btn btn-secondary" onClick={() => { closeRound(); openPanel('diary'); }}>일기장 열기</button>
+        </p>
       )}
+      <label className="decision-note">
+        <strong>설계 판단 기록</strong>
+        <span className="hint">어느 이용자를 우선하나요? 그 선택 때문에 남는 문제 하나를 함께 적으세요. (최소 16자)</span>
+        <textarea rows={2} maxLength={180} value={note} aria-label="설계 판단 기록"
+          disabled={!candidate} onChange={(event) => candidate && setDecision(candidate.id, event.target.value)} />
+      </label>
       <div className="step-foot">
-        <button className="btn btn-ghost" onClick={() => goStep('emotion')}>
-          ← 이전
-        </button>
-        <span className="hint">고르면 지도에서 놓을 자리를 정해요.</span>
+        <button className="btn btn-ghost" onClick={() => goStep('emotion')}>← 근거 분석</button>
+        <button className="btn btn-primary" disabled={!ready} onClick={() => candidate && chooseResponse(candidate.id)}>지도에서 배치 →</button>
       </div>
     </div>
   );

@@ -85,7 +85,8 @@ export async function buildGalleryPng(save: HeartSave): Promise<string> {
       const scale = Math.min((cellW - 30) / img.width, (artH - 20) / img.height);
       const iw = img.width * scale;
       const ih = img.height * scale;
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = typeof w.round.design.pattern === 'string' && w.round.design.pattern.startsWith('studio:');
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, x + (cellW - iw) / 2, y + 15 + (artH - 20 - ih) / 2, iw, ih);
     } else {
       const pal = w.round.design.palette.length ? w.round.design.palette : ['#DDDDDD'];

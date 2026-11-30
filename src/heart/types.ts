@@ -56,7 +56,7 @@ export interface RoundDesign {
   palette: string[];
   pattern: string;
   dataUrl: string;
-  /** "이 색을 고른 이유" (선택, 30자) */
+  /** 작품 설명 (선택, 최대 100자) */
   reason?: string;
 }
 
@@ -65,6 +65,9 @@ export interface RoundLog {
   emotion: Emotion;
   intensity: 1 | 2 | 3 | 4 | 5;
   evidenceIdx: number;
+  /** 구버전 파일에는 두 항목이 없다. */
+  hypothesisIdx?: number;
+  decisionNote?: string;
   responseId: string;
   placedTile: { x: number; y: number };
   design: RoundDesign;

@@ -8,7 +8,7 @@ import { ResponseStep } from './steps/ResponseStep';
 import { StoryStep } from './steps/StoryStep';
 
 const STEP_NO: Record<Step, number> = { story: 1, emotion: 2, response: 3, placing: 3, design: 4, reflect: 5, done: 5 };
-const STEP_NAME = ['', '사연 읽기', '감정 읽기', '공간으로 응답', '직접 디자인', '반응과 성찰'];
+const STEP_NAME = ['', '현장 증언', '근거 분석', '설계안 비교', '미술 스튜디오', '영향 평가'];
 
 /** 라운드 모달 — 단계 상태 머신: story → emotion → response → placing → design → reflect → done */
 export function RoundModal() {
@@ -40,7 +40,7 @@ export function RoundModal() {
       <div key={round.step} className="step-wrap">
         {round.step === 'story' && <StoryStep story={story} />}
         {round.step === 'emotion' && <EmotionStep story={story} round={round} />}
-        {round.step === 'response' && <ResponseStep story={story} save={save} />}
+        {round.step === 'response' && <ResponseStep story={story} save={save} round={round} />}
         {round.step === 'design' && <DesignStep story={story} round={round} />}
         {round.step === 'reflect' && <ReflectStep story={story} />}
       </div>

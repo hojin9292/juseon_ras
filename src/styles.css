@@ -365,3 +365,46 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .story-marker.pulse { animation: story-marker-pulse 2.2s ease-in-out infinite; }
 .story-marker:hover { border-color: #9d6c51; background: #fffdf2; }
 @keyframes story-marker-pulse { 50% { box-shadow: 0 3px 14px #955a4480; } }
+
+.facility-label { pointer-events: auto; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; border: 1px solid #a8ab96; border-radius: 6px; padding: 4px 7px; background: #fffaf0; color: #29433b; font: 750 11px/1.3 system-ui, sans-serif; box-shadow: 0 2px 5px #1d342e46; cursor: pointer; }
+.facility-label > span { width: 7px; height: 7px; border-radius: 50%; }
+.facility-label small { color: #4a5c50; font-size: 9px; }
+.facility-label:hover, .facility-label[aria-pressed="true"] { outline: 2px solid #416a59; outline-offset: 1px; }
+.city-view-tools > .facility-toggle { padding-inline: 7px; min-width: 49px; font-size: 11px; }
+.city-view-tools > .facility-toggle[aria-pressed="true"] { color: #fff8e8; background: #507c6d; }
+.facility-info { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; pointer-events: none; width: min(305px, calc(100% - 24px)); padding: 9px 12px 12px; border: 1px solid #cdd1be; border-radius: 10px; background: #fffaf1; color: #2b483e; box-shadow: 0 6px 14px #2c43364d; font-size: 13px; }
+.facility-info > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.facility-info .btn { pointer-events: auto; min-height: 34px; padding: 0 7px; }
+.facility-info .facility-feature { font-weight: 700; margin-bottom: 4px; }
+.facility-info ul { display: flex; flex-wrap: wrap; gap: 5px; list-style: none; margin: 8px 0 0; padding: 0; }
+.facility-info li { padding: 2px 6px; border-radius: 4px; background: #e8eee2; }
+.tool-facility { object-fit: contain; display: block; }
+.tut-guide { object-fit: contain; flex: none; }
+.critical-step { color: #2b4039; gap: 15px; }
+.case-context { color: #324940; background: #ecf1e8; border-left: 3px solid #678474; border-radius: 4px 7px 7px 4px; padding: 9px 12px; line-height: 1.55; }
+.hypotheses { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.critical-step fieldset legend { margin-bottom: 7px; }
+.hypothesis-btn, .critical-step .emotion-card, .critical-step .evidence-btn { min-height: 40px; border: 1px solid #d0d8cb; border-radius: 8px; padding: 7px 9px; color: #30443c; background: #fffdf7; font-size: 14px; cursor: pointer; }
+.hypothesis-btn { text-align: left; }
+.hypothesis-btn[aria-pressed="true"], .critical-step .emotion-card[aria-pressed="true"], .critical-step .evidence-btn[aria-pressed="true"] { border-color: #48715f; background: #e3f0e6; box-shadow: inset 0 0 0 1px #48715f; }
+.critical-step .emotion-grid { grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 5px; }
+.analysis-intensity { color: #42564b; display: flex; align-items: center; gap: 9px; font-size: 13px; }
+.analysis-intensity input { accent-color: #4b7867; width: min(146px, 40%); }
+.evidence-check { padding: 8px 12px; border: 1px solid #dbe1d4; border-radius: 7px; background: #f3f4eb; line-height: 1.5; font-size: 14px; }
+.critical-step .response-grid { min-width: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.critical-step .response-card { min-height: 0; gap: 9px; border: 1px solid #d2dbce; border-radius: 10px; background: #fcfcf5; padding: 10px; }
+.critical-step .response-card:hover { border-color: #648472; }
+.critical-step .response-card[aria-pressed="true"] { border-color: #376d57; background: #e7f1e8; box-shadow: inset 0 0 0 1px #376d57; }
+.critical-step .resp-cost { margin: 0; color: #526c5f; font-size: 12px; }
+.critical-step .resp-label { font-size: 16px; }
+.tradeoff { line-height: 1.42; display: grid; gap: 2px; color: #394e43; font-size: 13px; }
+.tradeoff b { color: #283b34; font-size: 12px; }
+.decision-note { display: grid; gap: 4px; }
+.decision-note textarea { padding: 8px 10px; min-height: 61px; resize: vertical; border: 1px solid #b7c5b9; border-radius: 7px; background: #fffffb; color: #263e36; font: inherit; }
+.decision-note textarea:disabled { background: #f1f2ed; }
+@media (max-width: 640px) {
+  .hypotheses, .critical-step .response-grid { grid-template-columns: 1fr; }
+  .facility-label { padding: 3px 5px; gap: 3px; font-size: 9px; }
+}
+
+.art-thumb.studio-art { image-rendering: auto; }

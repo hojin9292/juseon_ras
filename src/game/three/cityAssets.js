@@ -229,27 +229,65 @@ function tower(parent) {
 }
 
 function industrial(parent, type) {
-  const color = { factory: '#a99a87', power: '#dbb477', water: '#b8c8bd', sewage: '#afb38e' }[type];
-  const roofs = { factory: '#6e7170', power: '#b38752', water: '#527c7e', sewage: '#658777' };
-  const main = type === 'factory' || type === 'power';
-  soft(parent, '#9e9b81', 0, .07, 0, 1.82, .14, 1.67, .06);
-  soft(parent, color, 0, .49, -.21, 1.40, .83, .92, .055);
-  soft(parent, roofs[type], 0, .94, -.21, 1.50, .15, .99, .043);
-  for (const x of [-.44, 0, .44]) windowUnit(parent, x, .59, .265, .22, .25, '#83796a');
-  if (main) {
-    for (const [i,x] of [-.44,.19].entries()) {
-      const h = i ? 1.18 : 1.52;
-      rod(parent, i ? '#aa775e' : '#8e7160', x, .61+h/2, -.42, .10, .133, h);
-      rod(parent, '#675d58', x, .65+h, -.42, .14, .14, .085);
+  const steel = '#526064';
+  soft(parent, '#a49f86', 0, .07, 0, 1.83, .14, 1.68, .055);
+
+  if (type === 'factory') {
+    soft(parent, '#b25e48', 0, .48, .10, 1.56, .74, 1.11, .042);
+    for (const z of [-.21, .25, .54]) {
+      soft(parent, '#795447', 0, .86, z, 1.64, .19, .40, .039).rotation.x = -.23;
     }
-    soft(parent, roofs[type], .47, .28, .52, .48, .41, .33, .032);
-  } else {
-    for (const x of [-.44,.43]) {
-      rod(parent, '#797f70', x, .15, .50, .298, .292, .21, 18);
-      rod(parent, type === 'water' ? '#73a6a5' : '#789480', x, .27, .50, .265, .265, .05, 18);
-      between(parent, '#5d7570', [x-.2,.36,.50], [x+.2,.36,.50], .026);
+    for (const [x, height] of [[-.48, 1.74], [.33, 1.43]]) {
+      rod(parent, '#995340', x, height/2, -.53, .105, .16, height, 16);
+      for (const h of [height-.34, height-.14]) rod(parent, '#eee0bb', x, h, -.53, .114, .119, .076, 16);
+      rod(parent, '#613f37', x, height, -.53, .135, .139, .077, 16);
     }
+    soft(parent, '#5d6562', 0, .37, .686, .66, .46, .076, .035);
+    for (const x of [-.50, .50]) windowUnit(parent, x, .56, .674, .21, .23, '#dec09b');
+    return;
   }
+
+  if (type === 'power') {
+    soft(parent, '#c78336', -.30, .45, .22, .81, .65, .84, .061);
+    soft(parent, '#efb24e', -.30, .82, .22, .88, .14, .91, .054);
+    for (let i = 0; i < 4; i++) {
+      soft(parent, '#785b3e', -.57+i*.17, .48, .65, .082, .43, .09, .017);
+      rod(parent, '#a46c44', -.54+i*.16, .91, .14, .046, .053, .14);
+    }
+    const towerX = .50, towerZ = -.34;
+    for (const side of [-1, 1]) {
+      between(parent, steel, [towerX+side*.25,.14,towerZ], [towerX+side*.053,1.88,towerZ], .031);
+      between(parent, steel, [towerX+side*.19,.65,towerZ], [towerX-side*.13,1.23,towerZ], .023);
+      for (const [height, span] of [[1.27,.45],[1.64,.34]]) {
+        between(parent, steel, [towerX,height,towerZ], [towerX+side*span,height,towerZ], .026);
+        rod(parent, '#eac996', towerX+side*span, height-.074,towerZ,.036,.037,.14);
+      }
+    }
+    return;
+  }
+
+  if (type === 'water') {
+    soft(parent, '#a6c1c6', -.41, .33, -.29, .75, .36, .64, .05);
+    for (const x of [-.50,-.32]) between(parent, '#497386', [x,.44,-.31], [x,1.48,-.31], .04);
+    rod(parent, '#3485a1', -.41, 1.40, -.31, .37, .32, .45, 20);
+    oval(parent, '#65aebd', -.41, 1.63, -.31, .371, .116, .371);
+    rod(parent, '#d0e6de', -.41, 1.46, -.31, .375, .354, .075, 20);
+    soft(parent, '#547a83', .26, .22, .35, 1.01, .22, .70, .055);
+    for (const x of [-.035,.26,.555]) soft(parent, '#78c3cf', x, .345, .35, .231, .046, .52, .037);
+    return;
+  }
+
+  soft(parent, '#748071', 0, .44, -.48, 1.28, .60, .49, .049);
+  soft(parent, '#4c6958', 0, .78, -.48, 1.39, .13, .58, .051);
+  for (const x of [-.43,.43]) {
+    rod(parent, '#5d7b63', x, .26, .28, .374, .348, .29, 24);
+    rod(parent, '#b8ba91', x, .413, .28, .376, .376, .086, 24);
+    rod(parent, '#568578', x, .463, .28, .303, .303, .024, 24);
+    between(parent, steel, [x-.32,.51,.28], [x+.32,.51,.28], .036);
+    rod(parent, '#d4ae70', x, .53, .28, .078, .078, .082, 12);
+  }
+  between(parent, '#c18755', [-.72,.22,.68], [.72,.22,.68], .049);
+  for (const x of [-.51,.51]) between(parent, '#c18755', [x,.22,.68], [x,.22,.52], .049);
 }
 
 function sculpture(parent, spec, tint) {
@@ -287,7 +325,7 @@ function sculpture(parent, spec, tint) {
       const bulb = new T.MeshStandardMaterial({ color: a, emissive: b, emissiveIntensity: .45 });
       oval(lamp, bulb, 0, height+.15, .09, .12, .13, .07);
       if (spec.art?.variant === 'angled') lamp.rotation.z = -.14;
-      return null;
+      return { y: .42, z: .61, w: .72, h: .36 };
     }
     case 'ramp': {
       soft(parent, c, 0, .065, 0, 1.68, .13, 1.52, .04);
@@ -297,7 +335,7 @@ function sculpture(parent, spec, tint) {
         for (const [z, y] of [[.71, .29],[-.71,.73]]) between(parent, b, [x,y-.27,z], [x,y+.21,z], .036);
         between(parent, b, [x,.51,.71], [x,.95,-.71], .039);
       }
-      return null;
+      return { x: -.52, y: .80, z: .65, w: .64, h: .32 };
     }
     case 'play':
       soft(parent, a, 0, .055, 0, 1.70, .11, 1.58, .05);
@@ -370,8 +408,14 @@ export function cityBuilding(parent, buildingData, city, textures, onTextureRead
         texture.colorSpace = T.SRGBColorSpace;
         const material = new T.MeshStandardMaterial({ map: texture, roughness: .85 });
         textures.push({ texture, material });
+        const x = surface.x ?? 0;
         const z = art.target === 'sign' && type === 'shelter' ? .596 : surface.z;
-        const panel = box(root, material, 0, surface.y, z, surface.w, surface.h, .007);
+        if (['green', 'play', 'light', 'ramp'].includes(type)) {
+          const steel = '#5a6352';
+          for (const edge of [-1,1]) rod(root, steel, x + edge*surface.w*.37, surface.y/2, z-.053, .025, .026, surface.y);
+          soft(root, steel, x, surface.y, z-.032, surface.w+.060, surface.h+.054, .063, .018);
+        }
+        const panel = box(root, material, x, surface.y, z, surface.w, surface.h, .007);
         panel.castShadow = false;
       }
     }

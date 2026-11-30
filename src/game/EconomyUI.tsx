@@ -4,6 +4,10 @@ import { gameStore, saveEconomyCity, showToast } from './gameStore';
 import { useGameState } from './useGame';
 import type { Tile } from './types';
 
+const facilityImages = import.meta.glob<string>('../assets/facilities/*.webp', {
+  eager: true, import: 'default', query: '?url',
+});
+
 /** 경제 모드 HUD (코인·인구·기간·월수입·전력·수도·자연 + 재생/배속) */
 export function EconomyHud() {
   const city = useGameState((s) => s.city);
@@ -74,7 +78,9 @@ export function EconomyToolbar() {
           aria-pressed={tool === d.key}
           onClick={() => gameStore.set({ tool: tool === d.key ? null : d.key })}
         >
-          <span aria-hidden="true">{d.emoji}</span>
+          {facilityImages[`../assets/facilities/${d.key}.webp`]
+            ? <img className="tool-facility" src={facilityImages[`../assets/facilities/${d.key}.webp`]} alt="" width="40" height="34" />
+            : <span aria-hidden="true">{d.emoji}</span>}
           <span>{d.name}</span>
           <small>🪙{d.cost}</small>
         </button>
