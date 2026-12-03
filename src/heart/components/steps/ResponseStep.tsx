@@ -37,10 +37,14 @@ export function ResponseStep({ story, save, round }: { story: Story; save: Heart
         <strong>설계 판단 기록</strong>
         <span className="hint">어느 이용자를 우선하나요? 그 선택 때문에 남는 문제 하나를 함께 적으세요. (최소 16자)</span>
         <textarea rows={2} maxLength={180} value={note} aria-label="설계 판단 기록"
+          placeholder={candidate ? '예: 매일 지나는 주민을 우선하고, 밤 시간 소음은 계속 살펴볼게요.' : '먼저 위에서 설계안 하나를 고르세요.'}
           disabled={!candidate} onChange={(event) => candidate && setDecision(candidate.id, event.target.value)} />
       </label>
       <div className="step-foot">
         <button className="btn btn-ghost" onClick={() => goStep('emotion')}>← 근거 분석</button>
+        <span className={`foot-progress ${note.trim().length >= 16 ? 'done' : ''}`} aria-live="polite">
+          {candidate ? `✍️ ${Math.min(note.trim().length, 16)} / 16자` : '① 설계안 고르기'}
+        </span>
         <button className="btn btn-primary" disabled={!ready} onClick={() => candidate && chooseResponse(candidate.id)}>지도에서 배치 →</button>
       </div>
     </div>

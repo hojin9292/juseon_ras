@@ -40,6 +40,11 @@ export function EmotionStep({ story, round }: { story: Story; round: RoundDraft 
       {reading && <div className="evidence-check" aria-live="polite"><strong>추가로 확인할 자료</strong><p>{reading.verify}</p></div>}
       <div className="step-foot">
         <button className="btn btn-ghost" onClick={() => goStep('story')}>← 증언</button>
+        <ul className="foot-checklist" aria-label="고른 항목">
+          <li className={reading ? 'done' : ''}>{reading ? '✓' : '○'} 해석</li>
+          <li className={round.evidenceIdx !== undefined ? 'done' : ''}>{round.evidenceIdx !== undefined ? '✓' : '○'} 증언</li>
+          <li className={round.emotion !== undefined ? 'done' : ''}>{round.emotion !== undefined ? '✓' : '○'} 감정</li>
+        </ul>
         <button className="btn btn-primary" disabled={!ready} onClick={() => goStep('response')}>설계안 비교 →</button>
       </div>
     </div>

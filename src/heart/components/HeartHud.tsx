@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Stat } from '../../game/EconomyUI';
 import { setReducedMotion } from '../../game/gameStore';
 import { useGameState } from '../../game/useGame';
@@ -31,9 +31,20 @@ export function HeartHud() {
     return () => window.clearTimeout(t);
   }, [fx]);
 
+  const total = save ? expectedTotal(save, engineOptions()) : 0;
+  const prevTotal = useRef(total);
+  const [storyFx, setStoryFx] = useState(false);
+  useEffect(() => {
+    const grew = prevTotal.current > 0 && total > prevTotal.current;
+    prevTotal.current = total;
+    if (!grew) return;
+    setStoryFx(true);
+    const t = window.setTimeout(() => setStoryFx(false), 2200);
+    return () => window.clearTimeout(t);
+  }, [total]);
+
   if (!save) return null;
   const weather = getWeather(save);
-  const total = expectedTotal(save, engineOptions());
   const round = Math.min(save.rounds.length + 1, total);
   return (
     <header className="hud hud-heart" aria-label="마음 도시 현황">
@@ -46,7 +57,14 @@ export function HeartHud() {
             </span>
           )}
         </div>
-        <Stat icon="📖" label="들어 준 이야기" value={`${save.completed.length} / ${total}`} />
+        <div className="stat-wrap" title="고른 응답에 따라 새로운 이야기가 열리면 전체 수가 늘어나요.">
+          <Stat icon="📖" label="들어 준 이야기" value={`${save.completed.length} / ${total}`} />
+          {storyFx && (
+            <span className={`energy-fx story-fx ${reduced ? '' : 'animate'}`} role="status">
+              새 이야기 +1
+            </span>
+          )}
+        </div>
         <Stat icon="📅" label="라운드" value={String(round)} />
         <div className="stat weather" title="도시 마음 날씨">
           <span className="sr-only">도시 마음 날씨</span>
@@ -73,7 +91,7 @@ export function HeartHud() {
           title="애니메이션 줄이기"
           onClick={() => setReducedMotion(!reduced)}
         >
-          {reduced ? '🐢' : '✨'}
+          {reduced ? '🐢' : '✨'} <span className="hide-sm" aria-hidden="true">{reduced ? '효과 줄임' : '효과'}</span>
           <span className="sr-only">움직임 줄이기 {reduced ? '켜짐' : '꺼짐'}</span>
         </button>
         <button

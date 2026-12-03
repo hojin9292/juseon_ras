@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { buildingAt, canBuild, computeMetrics, formatPeriod } from './city';
 import { ECO_BUILDINGS } from './buildings';
 import { gameStore, saveEconomyCity, showToast } from './gameStore';
@@ -9,6 +10,38 @@ const facilityImages = import.meta.glob<string>('../assets/facilities/*.webp', {
 });
 
 /** 경제 모드 HUD (코인·인구·기간·월수입·전력·수도·자연 + 재생/배속) */
+/** 경영 모드 인구 목표 (달성 시 토스트로 축하) */
+const MILESTONES = [300, 600, 1000, 2000, 4000, 8000];
+const MILESTONE_MSG = ['작은 마을이 되었어요', '활기찬 동네가 되었어요', '강변 도시가 되었어요', '큰 도시로 성장했어요', '대도시가 되었어요', '메가시티 달성!'];
+function reachedCount(pop: number) {
+  return MILESTONES.filter((g) => pop >= g).length;
+}
+
+function GoalChip({ population }: { population: number }) {
+  const reached = reachedCount(population);
+  const last = useRef(reached);
+  useEffect(() => {
+    if (reached > last.current) showToast(`🎉 인구 ${MILESTONES[reached - 1].toLocaleString()}명! ${MILESTONE_MSG[reached - 1]}`);
+    last.current = reached;
+  }, [reached]);
+  if (reached >= MILESTONES.length) {
+    return <div className="stat goal-chip done"><span aria-hidden="true">🏆</span> <b>모든 목표 달성</b></div>;
+  }
+  const goal = MILESTONES[reached];
+  const from = reached ? MILESTONES[reached - 1] : 0;
+  const pct = Math.max(0, Math.min(100, Math.round(((population - from) / (goal - from)) * 100)));
+  return (
+    <div className="stat goal-chip" title={`다음 목표: 인구 ${goal.toLocaleString()}명`}>
+      <span aria-hidden="true">🎯</span>
+      <span className="sr-only">다음 목표</span>
+      <b>{goal.toLocaleString()}명</b>
+      <span className="goal-bar" role="progressbar" aria-label="목표 진행률" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <span style={{ width: `${pct}%` }} />
+      </span>
+    </div>
+  );
+}
+
 export function EconomyHud() {
   const city = useGameState((s) => s.city);
   const running = useGameState((s) => s.running);
@@ -25,6 +58,7 @@ export function EconomyHud() {
         <Stat icon="⚡" label="전력" value={String(m.power)} warn={m.power < 0} />
         <Stat icon="💧" label="수도" value={String(m.water)} warn={m.water < 0} />
         <Stat icon="🍃" label="자연" value={String(m.nature)} />
+        <GoalChip population={city.population} />
       </div>
       <div className="hud-actions">
         <button

@@ -408,3 +408,39 @@ fieldset { border: 0; padding: 0; margin: 0; }
 }
 
 .art-thumb.studio-art { image-rendering: auto; }
+
+/* ── 완성도 다듬기 ── */
+/* 한글이 음절 중간에서 끊기지 않도록 (예: "있\n다.") */
+body { word-break: keep-all; overflow-wrap: break-word; }
+/* 낮은 화면(크롬북 650px)에서도 다음 버튼이 항상 보이도록 모달 하단 고정 */
+.modal .step-foot { position: sticky; bottom: 0; z-index: 2; background: var(--card); padding: 10px 0 4px; }
+.modal .step-wrap .step-foot { margin: 8px -20px -16px; padding: 10px 20px 14px; border-top: 1px solid var(--line); }
+.modal-head { position: sticky; top: 0; z-index: 3; background: var(--card); border-radius: 20px 20px 0 0; }
+.foot-checklist { list-style: none; margin: 0 auto 0 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.foot-checklist li, .foot-progress { font-size: 14px; color: var(--ink-soft); background: #f4f0f8; border-radius: 999px; padding: 4px 10px; transition: background 0.2s, color 0.2s; }
+.foot-checklist li.done, .foot-progress.done { background: #e8f5e9; color: #1b5e20; font-weight: 700; }
+.foot-progress { margin: 0 auto 0 0; }
+/* 말풍선이 너무 좁게 접히지 않도록 */
+.bubble { min-width: 200px; max-width: 340px; line-height: 1.4; }
+.story-fx { background: #2e7d32; top: calc(100% + 4px); }
+/* 엔딩: 여정 요약 + 작품 모자이크 */
+.ending-chips { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.ending-chips li { background: var(--secondary); color: var(--secondary-ink); border-radius: 999px; padding: 6px 14px; font-size: 15px; }
+.ending-chips b { margin-left: 4px; }
+.ending-mosaic { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ending-mosaic li { display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 13px; color: var(--ink-soft); text-align: center; animation: popIn 0.4s ease both; }
+.ending-mosaic li:nth-child(2) { animation-delay: 0.08s; } .ending-mosaic li:nth-child(3) { animation-delay: 0.16s; }
+.ending-mosaic li:nth-child(4) { animation-delay: 0.24s; } .ending-mosaic li:nth-child(5) { animation-delay: 0.32s; }
+.ending-mosaic li:nth-child(6) { animation-delay: 0.4s; } .ending-mosaic li:nth-child(7) { animation-delay: 0.48s; }
+.ending-mosaic li:nth-child(8) { animation-delay: 0.56s; }
+.ending-mosaic .art-thumb { aspect-ratio: 3 / 2; height: auto; max-height: 90px; object-fit: cover; border: 2px solid var(--line); }
+.ending-mosaic li.mine .art-thumb { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(194, 24, 91, 0.18); }
+.ending-mosaic li.mine span { color: var(--primary); font-weight: 700; }
+.ending-quote { font-size: 17px; color: var(--ink-soft); text-align: center; line-height: 1.5; }
+.reduce-motion .ending-mosaic li { animation: none; }
+@media (max-width: 640px) { .ending-mosaic { grid-template-columns: repeat(2, 1fr); } }
+/* 경영 모드 목표 칩 */
+.goal-chip { display: inline-flex; align-items: center; gap: 6px; }
+.goal-bar { display: inline-block; width: 64px; height: 8px; border-radius: 999px; background: #e3dcef; overflow: hidden; }
+.goal-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #f08a24, #c2185b); transition: width 0.4s ease; }
+.goal-chip.done { background: #fff4d6; }
