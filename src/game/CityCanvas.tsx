@@ -2,8 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type R
 import { buildingName } from './buildings';
 import { FacilityInfo, facilityOverlays } from './FacilityLabels';
 import { allowedTiles, buildingAt, tileAt } from './city';
+import { showToast } from './gameStore';
 import { gameStore, useGameState } from './useGame';
-import { drawCity, T } from './render';
+import { drawCity, T, THEME_BACKDROP } from './render';
 import type { Tile, TileKind } from './types';
 import type { makeCityScene, SceneCharacter, SceneView } from './three/cityScene.js';
 
@@ -50,6 +51,23 @@ const terrainLabels: Record<TileKind, string> = {
 
 const defaultView: SceneView = { zoom: 1, angle: 0 };
 
+function downloadCityPhoto(canvas: HTMLCanvasElement, chapter: string) {
+  canvas.toBlob((blob) => {
+    if (!blob) {
+      showToast('도시 사진을 저장하지 못했어요.');
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `마음도시_${chapter}_도시사진.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'image/png');
+}
+
 /** 한 도시 상태에서 지도, 타일 조작, 주민 오버레이를 함께 갱신한다. */
 export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboardNavigation = false, characters = [] }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -58,6 +76,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
   const threeCanvas = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<ReturnType<typeof makeCityScene>>(null);
   const viewRef = useRef<SceneView>(defaultView);
+  const pendingPhoto = useRef(false);
   const itemsRef = useRef({ overlays, characters });
 
   const [threeAvailable, setThreeAvailable] = useState(false);
@@ -128,13 +147,16 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       const { overlays, characters } = itemsRef.current;
       const t = now - start;
       const cursor = cursorFocusRef.current ? cursorRef.current : null;
+      const photo = pendingPhoto.current && !s.placing;
+      pendingPhoto.current = false;
       const scene = useThreeRef.current && sceneRef.current;
       if (scene) {
         scene.render({ width: cw, height: ch }, c, viewRef.current, {
           time: t, allowed: allowedRef.current, hover: hoverRef.current, cursor,
           highlightId: highlightRef.current, reducedMotion: s.reducedMotion,
-          focus: s.camera.focus ?? null, ending: Boolean(s.camera.ending), characters,
+          focus: s.camera.focus ?? null, ending: Boolean(s.camera.ending), characters, photo,
         });
+        if (photo && threeCanvas.current) downloadCityPhoto(threeCanvas.current, c.chapter ?? 'C1');
         if (world) {
           world.style.transform = '';
           world.style.setProperty('--inv', '1');
@@ -192,7 +214,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = '#7FB069';
+      ctx.fillStyle = THEME_BACKDROP[c.theme ?? 'spring'] ?? THEME_BACKDROP.spring;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.translate(cw / 2, ch / 2);
@@ -202,11 +224,11 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       drawCity(ctx, c, {
         time: t,
         allowed: allowedRef.current,
-        hover: hoverRef.current,
-        highlightId: highlightRef.current,
+        hover: photo ? null : hoverRef.current,
+        highlightId: photo ? null : highlightRef.current,
         reducedMotion: s.reducedMotion,
       });
-      if (cursor) {
+      if (cursor && !photo) {
         const x = cursor.x * T + 2;
         const y = cursor.y * T + 2;
         ctx.strokeStyle = '#173e33';
@@ -216,6 +238,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
         ctx.lineWidth = 2;
         ctx.strokeRect(x, y, T - 4, T - 4);
       }
+      if (photo) downloadCityPhoto(canvas, c.chapter ?? 'C1');
       if (world) {
         overlays.forEach((o, i) => {
           const item = world.children.item(i) as HTMLElement | null;
@@ -258,8 +281,8 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
   };
 
   const activateTile = (tile: Tile) => {
-    const { city, tool } = gameStore.get();
-    if (keyboardNavigation && city && !tool) inspect(buildingAt(city, tile.x, tile.y)?.id ?? null);
+    const { city, tool, placing } = gameStore.get();
+    if (keyboardNavigation && city && !tool && !placing) inspect(buildingAt(city, tile.x, tile.y)?.id ?? null);
     onTileClick(tile);
   };
 
@@ -353,6 +376,8 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
           </>
         )}
         <button type="button" className="facility-toggle" aria-pressed={showFacilities} onClick={() => setShowFacilities(!showFacilities)}>시설 이름</button>
+        <button type="button" title="도시 사진 저장" aria-label="도시 사진 저장" disabled={!!placing}
+          onClick={() => { pendingPhoto.current = true; }}>📷</button>
         {threeAvailable && <button type="button" onClick={() => setThreePreferred((previous) => !previous)} aria-label={useThree ? '2D 지도로 보기' : '3D 지도로 보기'}>{useThree ? '2D' : '3D'}</button>}
       </div>
       <div className="overlay-layer">

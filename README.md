@@ -15,6 +15,12 @@
 - 학생 입력(감정·성찰·그림)은 **이 기기의 브라우저(localStorage)에만** 저장됩니다. 서버·외부 API로 보내지 않습니다.
 - 감정 선택·응답 선택에 **정답·점수가 없습니다.** 마음 에너지는 성찰을 쓸 때 충전됩니다.
 
+## 동네 프로젝트와 자유 설계
+
+지도 상단의 **동네 프로젝트**에서 이웃의 의뢰를 열 수 있습니다. 각 동네에 의뢰 3개가 있으며, 이야기 진행에 따라 열립니다. 의뢰의 단계마다 시설을 골라 지도에 놓고, 기본 외형을 쓰거나 미술 스튜디오에서 꾸밉니다. 모든 단계를 마치면 이웃의 후속 이야기를 볼 수 있습니다.
+
+동네의 이야기를 끝내고 세 의뢰를 마치면 **자유 설계**가 열립니다. 시설 9종을 지도에 배치하거나 마지막 자유 설치를 되돌릴 수 있습니다. 꾸민 작품은 갤러리에 나타나고, 지도 도구의 **도시 사진 저장**에서 현재 시점의 도시를 PNG로 저장할 수 있습니다. 시설과 의뢰 진행은 챕터별 도시 기록에 저장돼 기록 파일에 함께 들어갑니다.
+
 ## 마음 도시 수업 안내 (교사용)
 
 **3줄 요약**
@@ -60,7 +66,7 @@ npm run build
 - 스택: React 18 + TypeScript + Vite, Three.js 3D 지도와 Canvas 2D 대체 지도
 - 마음 도시 코드는 `src/heart/`, 도시 빌더 공통은 `src/game/`
 - 설계·분석: [`docs/heart-mode/00-analysis.md`](docs/heart-mode/00-analysis.md), QA 결과: [`docs/heart-mode/qa-report.md`](docs/heart-mode/qa-report.md)
-- E2E(Playwright): `npx vite preview --port 4173` 실행 후 `node tests/e2e/e2e.cjs`, `node tests/e2e/qa.cjs`, `node tests/e2e/chapters.cjs`
+- E2E(Playwright): `npx vite preview --port 4173` 실행 후 `node tests/e2e/e2e.cjs`, `node tests/e2e/qa.cjs`, `node tests/e2e/chapters.cjs`, `node tests/e2e/projects.cjs`
 
 ## 배포
 

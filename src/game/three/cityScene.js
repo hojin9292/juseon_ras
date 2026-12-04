@@ -237,14 +237,14 @@ export function makeCityScene(canvas, onContextLost) {
       invalidate();
     }
     fill.material.opacity = reduced ? .47 : .44 + Math.sin(time*4)*.08;
-    const tile = options.cursor ?? options.hover;
+    const tile = options.photo ? null : options.cursor ?? options.hover;
     cursor.visible = !!tile;
     if (tile) {
       const [x,z] = center(tile, city);
       cursor.position.set(x, city.tiles[tile.y * city.width + tile.x] === 'bridge' ? .46 : .043, z);
       cursor.material.color.set(options.cursor ? '#263f36' : options.allowed && !options.allowed.has(`${tile.x},${tile.y}`) ? '#a84d49' : '#fff8dc');
     }
-    const highlight = options.highlightId && handles.get(options.highlightId);
+    const highlight = !options.photo && options.highlightId && handles.get(options.highlightId);
     spotlight.visible = !!highlight;
     if (highlight) {
       const [x,z] = center(highlight, city);
@@ -254,8 +254,8 @@ export function makeCityScene(canvas, onContextLost) {
     if (reduced) {
       const frame = [width, height, dpr, cameraPose.x, cameraPose.z, azimuth, zoom,
         tile?.x, tile?.y, Boolean(options.cursor), options.highlightId].join('|');
-      if (frame === lastStaticFrame) return;
-      lastStaticFrame = frame;
+      if (!options.photo && frame === lastStaticFrame) return;
+      lastStaticFrame = options.photo ? null : frame;
     } else {
       invalidate();
     }

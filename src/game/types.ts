@@ -16,6 +16,7 @@ export interface BuildingArt {
   target?: 'wall' | 'mural' | 'sign' | 'none';
   /** 같은 buildType 안에서의 변형 (예: 조명 밝기) */
   variant?: string;
+  caption?: string;
 }
 
 export interface Building {
@@ -28,6 +29,7 @@ export interface Building {
   heart?: boolean;
   art?: BuildingArt;
   label?: string;
+  project?: { id: string; step: number };
 }
 
 export interface CityState {

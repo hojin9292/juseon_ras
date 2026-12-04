@@ -1,21 +1,40 @@
-import guidePortrait from '../assets/guide.webp';
-import { useEffect, useState } from 'react';
+import welcome from '../assets/hojint/welcome.webp';
+import reading from '../assets/hojint/reading.webp';
+import heart from '../assets/hojint/heart.webp';
+import speaking from '../assets/hojint/speaking.webp';
+import { useEffect, useState, type ReactNode } from 'react';
 import { gameStore } from './gameStore';
 import { useGameState } from './useGame';
+
+const portraits = { welcome, reading, heart, speaking };
+const guideName = '호진티';
+
+export function HojinMessage({ pose, children }: { pose: keyof typeof portraits; children: ReactNode }) {
+  return (
+    <div className="tut-scene" aria-live="polite">
+      <img className="tut-guide" src={portraits[pose]} alt="" width="112" height="112" />
+      <div className="tut-bubble">
+        <span className="guide-name">{guideName}</span>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 /** 좌하단 안내 캐릭터 말풍선 */
 export function GuideBubble() {
   const guide = useGameState((s) => s.guide);
   if (!guide) return null;
   return (
-    <div className="guide" role="status" aria-live="polite">
-      <img className="guide-char" src={guidePortrait} alt="" width="58" height="58" />
-      <div className="guide-bubble">
+    <div className="guide">
+      <img className="guide-char" src={speaking} alt="" width="44" height="44" />
+      <div className="guide-bubble" role="status">
+        <span className="guide-name">{guideName}</span>
         <span>{guide}</span>
-        <button className="btn btn-ghost icon-btn small" aria-label="안내 닫기" onClick={() => gameStore.set({ guide: null })}>
-          ✕
-        </button>
       </div>
+      <button className="btn btn-ghost icon-btn small guide-dismiss" aria-label="안내 닫기" onClick={() => gameStore.set({ guide: null })}>
+        <span aria-hidden="true">×</span>
+      </button>
     </div>
   );
 }

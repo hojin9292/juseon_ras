@@ -44,11 +44,20 @@ export function canBuild(city: CityState, x: number, y: number): boolean {
 export function allowedTiles(city: CityState, center: { x: number; y: number }, radius: number): Set<string> {
   const set = new Set<string>();
   for (let r = radius; set.size === 0 && r <= radius + 4; r++) {
-    for (let y = center.y - r; y <= center.y + r; y++) {
-      for (let x = center.x - r; x <= center.x + r; x++) {
+    for (let y = Math.max(0, center.y - r); y <= Math.min(city.height - 1, center.y + r); y++) {
+      for (let x = Math.max(0, center.x - r); x <= Math.min(city.width - 1, center.x + r); x++) {
         if (Math.hypot(x - center.x, y - center.y) <= r && canBuild(city, x, y)) set.add(`${x},${y}`);
       }
     }
   }
   return set;
+}
+
+export function nearestAllowedTile(city: CityState, center: { x: number; y: number }, radius: number) {
+  const tiles = [...allowedTiles(city, center, radius)].map((key) => {
+    const [x, y] = key.split(',').map(Number);
+    return { x, y, distance: Math.hypot(x - center.x, y - center.y) };
+  });
+  tiles.sort((a, b) => a.distance - b.distance || a.y - b.y || a.x - b.x);
+  return tiles[0];
 }

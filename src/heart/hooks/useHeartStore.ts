@@ -1,13 +1,15 @@
-import { allowedTiles, createCity, newId } from '../../game/city';
+import { allowedTiles, createCity, nearestAllowedTile, newId } from '../../game/city';
 import { focusCamera, gameStore, setEndingCamera, showToast } from '../../game/gameStore';
 import { createStore, useStore } from '../../game/store';
 import type { Building, Tile } from '../../game/types';
 import type { StudioDraft } from '../artStudio';
 import { lsKeys, lsRemove } from '../../game/storage';
 import { loadHeart, loadHeartCity, persistHeart, saveKey } from '../save';
+import type { BlueprintId } from '../projects';
 import { getStory } from '../stories';
 import {
   START_ENERGY,
+  chapterCompletedCount,
   cityKeyFor,
   completeRound,
   currentChapter,
@@ -44,12 +46,25 @@ export interface RoundDraft {
   studioDraft?: StudioDraft;
 }
 
-export type Panel = null | 'diary' | 'gallery' | 'tutorial' | 'ending' | 'chapters' | 'chapter-intro';
+export interface ProjectDraft {
+  projectId: string;
+  slot: number;
+  blueprint: BlueprintId;
+  center: Tile;
+  radius: number;
+  tile?: Tile;
+  error?: string;
+  studioDraft?: StudioDraft;
+}
+
+export type Panel = null | 'diary' | 'gallery' | 'tutorial' | 'ending' | 'chapters' | 'chapter-intro' | 'projects';
 
 export interface HeartState {
   save: HeartSave | null;
   round: RoundDraft | null;
   panel: Panel;
+  projectDraft: ProjectDraft | null;
+  projectFocus: string | null;
   savedAt: number;
   energyFx: { id: number; amount: number } | null;
   /** 반응 후 새로 열린 사연(미리보기 마커) */
@@ -61,6 +76,8 @@ export const heartStore = createStore<HeartState>({
   save: null,
   round: null,
   panel: null,
+  projectDraft: null,
+  projectFocus: null,
   savedAt: 0,
   energyFx: null,
   previewUnlockId: null,
@@ -94,6 +111,8 @@ export function enterHeart(code: string, fresh: boolean): boolean {
     save,
     round: null,
     panel: firstPanel(save),
+    projectDraft: null,
+    projectFocus: null,
     previewUnlockId: null,
     energyFx: null,
   });
@@ -103,9 +122,9 @@ export function enterHeart(code: string, fresh: boolean): boolean {
 
 /** 다른 챕터로 이동: 지금 도시를 저장하고 그 챕터의 도시를 불러온다 */
 export function goChapter(chapter: string): boolean {
-  const { save, round } = heartStore.get();
+  const { save, round, projectDraft } = heartStore.get();
   const city = gameStore.get().city;
-  if (!save || !city || round) return false;
+  if (!save || !city || round || projectDraft) return false;
   if (!isChapterOpen(save, chapter, chapterMode())) return false;
   persistHeart(save, city);
   const next = switchChapter(save, chapter);
@@ -114,7 +133,7 @@ export function goChapter(chapter: string): boolean {
   gameStore.set({ city: nextCity, placing: null, toast: null });
   setEndingCamera(false);
   focusCamera(null);
-  heartStore.set({ save: next, panel: firstPanel(next), previewUnlockId: null, energyFx: null });
+  heartStore.set({ save: next, panel: firstPanel(next), previewUnlockId: null, projectFocus: null, energyFx: null });
   refreshGuide();
   return true;
 }
@@ -132,7 +151,7 @@ export function finishChapterIntro() {
 }
 
 export function leaveHeart() {
-  heartStore.set({ save: null, round: null, panel: null, previewUnlockId: null });
+  heartStore.set({ save: null, round: null, panel: null, previewUnlockId: null, projectDraft: null, projectFocus: null });
   gameStore.set({ mode: null, city: null, placing: null, screen: 'menu', guide: null });
   setEndingCamera(false);
 }
@@ -156,12 +175,16 @@ export function refreshGuide() {
   const { save } = heartStore.get();
   if (!save) return;
   if (!story) {
-    gameStore.set({ guide: '이 챕터의 이야기를 모두 들었어요. 📚 챕터 지도에서 다음 동네로 떠나 볼까요?' });
+    gameStore.set({ guide: '이 동네의 이야기를 모두 들었어요. 프로젝트를 이어 하거나 다음 동네로 떠날 수 있어요.' });
     return;
   }
   const minCost = Math.min(...story.responses.map((r) => r.cost));
   if (save.energy < minCost) {
     gameStore.set({ guide: '마음 에너지가 부족해요. 이전 주민 이야기를 돌아보며 성찰을 더 써 볼까요? (📔 마음 일기장)' });
+    return;
+  }
+  if (chapterCompletedCount(save, currentChapter(save)) === 1 && !gameStore.get().city?.buildings.some((building) => building.project)) {
+    gameStore.set({ guide: '첫 번째 주민 의뢰가 열렸어요. 상단의 동네 프로젝트에서 살펴볼 수 있어요.' });
     return;
   }
   gameStore.set({
@@ -174,7 +197,8 @@ export function refreshGuide() {
 // ---------------- 라운드 ----------------
 export function openRound() {
   const story = currentStory();
-  if (!story || heartStore.get().round) return;
+  const { round, projectDraft, panel } = heartStore.get();
+  if (!story || round || projectDraft || panel) return;
   heartStore.set({
     round: { storyId: story.id, step: 'story', intensity: 3, reactionsDone: false, minimized: false },
     previewUnlockId: null,
@@ -260,12 +284,8 @@ export function placeNearest(): boolean {
   const g = gameStore.get();
   if (!g.placing || !g.city) return false;
   const { center, radius } = g.placing;
-  const tiles = [...allowedTiles(g.city, center, radius)].map((k) => {
-    const [x, y] = k.split(',').map(Number);
-    return { x, y, d: Math.hypot(x - center.x, y - center.y) };
-  });
-  tiles.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
-  return tiles.length > 0 && placeAt({ x: tiles[0].x, y: tiles[0].y });
+  const tile = nearestAllowedTile(g.city, center, radius);
+  return !!tile && placeAt({ x: tile.x, y: tile.y });
 }
 
 function updateBuildingArt(buildingId: string, art: Building['art']) {
@@ -365,7 +385,8 @@ export function supplement(roundIdx: number, text: string): boolean {
 }
 
 export function openPanel(panel: Panel) {
-  if (heartStore.get().round && panel !== null) return;
+  const { round, projectDraft } = heartStore.get();
+  if (projectDraft || (round && panel !== null)) return;
   heartStore.set({ panel });
   if (panel === null) {
     setEndingCamera(false);

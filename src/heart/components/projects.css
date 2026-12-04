@@ -1,0 +1,276 @@
+.modal.projects-modal {
+  background: #f7f6ed;
+  color: #203a31;
+}
+
+.project-board {
+  display: grid;
+  gap: 16px;
+  padding: 16px 20px 18px;
+}
+
+.project-cover {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: end;
+  gap: 14px;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 142px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: #21473a;
+  color: #fffbed;
+}
+
+.project-cover > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 55%;
+  z-index: -2;
+}
+
+.project-cover::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #172f27f2, #172f27ba 55%, #172f2760);
+  z-index: -1;
+}
+
+.project-cover-copy > span {
+  font-weight: 750;
+  font-size: 13px;
+  color: #f9e2a9;
+}
+
+.project-cover-copy h3 {
+  margin-top: 3px;
+  font-size: clamp(20px, 3vw, 27px);
+  letter-spacing: -.045em;
+}
+
+.project-cover-copy p {
+  margin-top: 4px;
+  color: #eef3e4;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.project-cover-progress {
+  display: grid;
+  justify-items: center;
+  padding: 7px 13px;
+  border: 1px solid #fff5de70;
+  border-radius: 10px;
+  background: #182f28db;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.project-cover-progress b {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-layout {
+  display: grid;
+  grid-template-columns: minmax(196px, .39fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.project-list { display: grid; gap: 8px; }
+
+.project-list-item {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #d6dacf;
+  border-radius: 10px;
+  min-height: 54px;
+  text-align: start;
+  background: #fffdf5;
+  cursor: pointer;
+}
+
+.project-list-item:hover { border-color: #638374; }
+
+.project-list-item[aria-pressed='true'] {
+  border-color: #4d7665;
+  box-shadow: inset 0 0 0 1px #4d7665;
+  background: #e7efe4;
+}
+
+.project-list-item b, .project-list-item small { display: block; word-break: keep-all; }
+.project-list-item b { font-size: 14px; }
+.project-list-item small { margin-top: 3px; font-size: 12px; color: #526359; }
+.project-list-icon {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #eef0e3;
+  color: #2b664e;
+}
+.project-list-count { color: #4c6458; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.project-detail {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e0e1d4;
+  border-radius: 12px;
+  background: #fffdf7;
+}
+
+.project-detail h3 { font-size: 21px; letter-spacing: -.04em; }
+
+.project-resident {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  margin: 0;
+  padding: 10px;
+  border-radius: 9px;
+  background: #f4efe0;
+  font-size: 14px;
+}
+
+.project-resident .resident-portrait { width: 48px; height: 48px; }
+.project-resident p { margin-top: 3px; line-height: 1.5; word-break: keep-all; }
+
+.project-checkpoints {
+  display: grid;
+  gap: 5px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.project-checkpoints li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #495d53;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.project-checkpoints li > span:first-child {
+  display: grid;
+  place-items: center;
+  flex: 0 0 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #eaece3;
+}
+
+.project-checkpoints li[aria-current='step'] { color: #203e33; font-weight: 750; }
+.project-checkpoints li[aria-current='step'] > span:first-child { background: #3c6a56; color: #fffdf3; }
+.project-checkpoints li.complete > span:first-child { background: #dfeddf; color: #315d44; }
+.project-muted { color: #4c6055; font-size: 14px; line-height: 1.5; word-break: keep-all; }
+.project-foot { padding-inline: 2px; }
+.project-notice { padding: 10px 12px; border-radius: 8px; background: #f3ebd8; color: #5c492e; font-size: 14px; }
+.project-history { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 14px; }
+.project-history .btn { font-size: 14px; }
+
+.blueprint-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.blueprint-grid-free { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.blueprint-card {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid #d5ded1;
+  border-radius: 10px;
+  background: #f8f8ee;
+  color: #294438;
+  text-align: start;
+  cursor: pointer;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.blueprint-card:hover {
+  border-color: #557d69;
+  background: #ecf1e5;
+}
+
+.blueprint-card img {
+  display: block;
+  justify-self: center;
+  width: min(100%, 95px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.blueprint-card > span { font-size: 13px; line-height: 1.35; }
+.blueprint-card .blueprint-action { margin-top: 4px; color: #2e6550; font-weight: 800; }
+
+.project-placing {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 7px 10px;
+  border: 1px solid #b8ccbe;
+  border-radius: 12px;
+  background: #fffdf2;
+  color: #234335;
+  box-shadow: 0 4px 16px #2944383b;
+}
+.project-placing p { display: grid; gap: 2px; font-size: 14px; }
+.project-placing-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.project-placing-actions .btn, .project-studio-tools .btn { font-size: 14px; }
+
+.project-studio-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #e1e5d9;
+  color: #3e5147;
+  font-size: 14px;
+}
+.project-studio-tools > span { margin-right: auto; }
+.project-studio-tools .error { width: 100%; }
+.project-hud-button.btn { background: #edf2e7; color: #26533f; border-color: #d0ded0; }
+.project-hud-button.btn:hover:not(:disabled) { background: #e2eddf; }
+
+@media (max-width: 1350px) {
+  .hud-heart .hud-actions .hide-sm { display: none; }
+}
+
+@media (max-width: 680px) {
+  .project-board { padding: 10px; gap: 10px; }
+  .project-cover { display: block; min-height: 110px; padding: 11px; }
+  .project-cover-copy > span { display: block; padding-right: 116px; }
+  .project-cover-copy p { font-size: 14px; }
+  .project-cover-progress { position: absolute; top: 8px; right: 8px; display: flex; align-items: baseline; gap: 5px; padding: 3px 6px; }
+  .project-cover-progress b { font-size: 15px; }
+  .project-layout { grid-template-columns: 1fr; gap: 10px; }
+  .project-list { grid-template-columns: 1fr 1fr; gap: 5px; }
+  .project-list-item { grid-template-columns: 18px minmax(0, 1fr); gap: 5px; padding: 7px; }
+  .project-list-count { grid-column: 2; }
+  .project-detail { padding: 10px; }
+  .blueprint-grid-free { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .project-placing { gap: 4px 8px; }
+  .project-placing img { width: 36px; height: 36px; }
+}

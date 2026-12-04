@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import heartGarden from '../../assets/heart-garden.webp';
+import cityCover from '../../assets/city-cover.webp';
 import { gameStore } from '../../game/gameStore';
 import { MAX_PLAYERS, importBundle, listPlayers, parseBundle, playerExists, validateCode } from '../save';
 import { enterHeart } from '../hooks/useHeartStore';
@@ -47,7 +47,7 @@ export function HeartStart() {
     <div className="screen start-screen">
       <main className="start-card">
         <header className="heart-start-header">
-          <img src={heartGarden} alt="" />
+          <img src={cityCover} alt="" width="1740" height="580" />
           <div>
             <h1>마음 도시</h1>
             <p>주민의 마음을 읽고, 공간으로 답하는 도시</p>

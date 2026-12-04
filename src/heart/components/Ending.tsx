@@ -5,6 +5,7 @@ import { getStory } from '../stories';
 import { allChaptersDone, chapterRounds, currentChapter, getWeather, isChapterOpen, nextChapterId } from '../storyEngine';
 import { chapterMode } from '../teacher';
 import { displayEnergy, goChapter, openPanel, restartChapter, useHeart } from '../hooks/useHeartStore';
+import { openProjects } from '../hooks/projectActions';
 import { ArtThumb } from './ArtThumb';
 import { GallerySaveButton } from './Gallery';
 
@@ -65,6 +66,9 @@ export function EndingCard() {
             </button>
           )}
           <GallerySaveButton chapter={chapter.id} secondary={canGoNext} />
+          <button className="btn project-hud-button" onClick={() => openProjects()}>
+            ◇ 동네 프로젝트 계속하기
+          </button>
           <button className="btn btn-secondary" onClick={() => openPanel(null)}>
             🏙️ 동네 둘러보기
           </button>
@@ -74,7 +78,7 @@ export function EndingCard() {
             </button>
           ) : (
             <span className="confirm">
-              이 챕터 기록이 지워져요. 괜찮나요?
+              이 챕터의 이야기와 프로젝트 기록이 지워져요. 괜찮나요?
               <button className="btn btn-danger small" onClick={() => restartChapter()}>
                 네, 다시 할래요
               </button>

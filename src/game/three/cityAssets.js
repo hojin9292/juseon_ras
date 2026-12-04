@@ -32,7 +32,7 @@ export const THEMES = {
     grass: ['#e6e9e4', '#eceee9', '#e1e5df', '#e9ebe6'],
     sand: ['#c9c1b2', '#cfc7b8', '#c5bdae'],
     road: ['#868b89', '#8b908d', '#848987'],
-    fleck: '#d1d7d2', trees: ['pine', 'pine', 'pine', 'green'],
+    fleck: '#d1d7d2', trees: ['snowy', 'snowy', 'pine', 'snowy'],
     sky: '#c3cbd1', floor: '#cfd6d6', base: '#7f7a72',
   },
 };
@@ -82,9 +82,15 @@ function tileInstances(tiles, material, height) {
   return mesh;
 }
 
-function waterMaterial() {
+function waterMaterial(tiles, coastal) {
+  const nearShore = (tiles[0]?.[1] ?? 0) - TILE / 2;
+  // 바닷가는 북쪽 모래사장에만 포말을 표시한다.
+  const farShore = coastal ? null : (tiles.at(-1)?.[1] ?? 0) + TILE / 2;
   return new T.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: {
+      time: { value: 0 },
+      shore: { value: new T.Vector2(nearShore, farShore ?? 1e4) },
+    },
     vertexShader: `
       varying vec2 site;
       void main() {
@@ -98,6 +104,7 @@ function waterMaterial() {
     `,
     fragmentShader: `
       uniform float time;
+      uniform vec2 shore;
       varying vec2 site;
       float hash(vec2 x) { return fract(sin(dot(x,vec2(27.17,47.55)))*33791.39); }
       float noise(vec2 x) {
@@ -110,7 +117,8 @@ function waterMaterial() {
         float flow=noise(site*vec2(.65,2.3)-vec2(time*.14,0.));
         float wave=sin(z*16.+x*.77+sin(x*.9)*1.08+time*.88);
         float glint=smoothstep(.85,.997,wave)*smoothstep(.45,.84,flow);
-        float bank=smoothstep(.90,1.0,abs(z)/2.+sin(x*2.1+time)*.018)*smoothstep(.3,.74,noise(site*2.7));
+        float shoreDistance=min(z-shore.x,shore.y-z);
+        float bank=(1.-smoothstep(.03,.29,shoreDistance+sin(x*2.1+time)*.055))*smoothstep(.30,.74,noise(site*2.7));
         vec3 base=mix(vec3(.055,.283,.277),vec3(.133,.427,.353),abs(sin(z*.69))*.55);
         base+=.065*flow;
         base=mix(base,vec3(.39,.70,.61),glint*.64+bank*.48);
@@ -151,7 +159,10 @@ export function terrain(city) {
   const grassDetails = [];
   const { width, height, tiles } = city;
   const palette = themeOf(city);
+  const { theme } = city;
   const at = (x, y) => x >= 0 && y >= 0 && x < width && y < height ? tiles[y * width + x] : null;
+  const school = theme === 'autumn' ? city.buildings.filter(({ type }) => type === 'school') : [];
+  const schoolGate = school.length ? school[Math.floor(school.length / 2)] : null;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const type = at(x, y);
@@ -166,6 +177,10 @@ export function terrain(city) {
           while (at(x, end + 1) === 'bridge') end++;
           bridgeSection(scenery, wx, wz, y - first, end - first + 1);
         }
+        if (type === 'river' && theme === 'summer' && at(x, y - 1) === 'sand' && [8, 14, 16].includes(x)) {
+          const boat = rowboat(scenery, wx, wz, x === 14 ? '#c98350' : '#528a87');
+          boat.rotation.y = x === 14 ? .36 : -.57;
+        }
         continue;
       }
       const colors = palette[type] || palette.grass;
@@ -173,7 +188,12 @@ export function terrain(city) {
       if (type === 'road') {
         const vertical = neighbors[0] === 'road' || neighbors[0] === 'bridge' || neighbors[2] === 'road' || neighbors[2] === 'bridge';
         const horizontal = neighbors[1] === 'road' || neighbors[3] === 'road';
-        if (!(vertical && horizontal)) {
+        if (schoolGate && x === schoolGate.x && y === schoolGate.y + 2 && horizontal && !vertical) {
+          for (let stripe = -2; stripe <= 2; stripe++) {
+            const line = box(scenery, '#f6edcf', wx, .014, wz + stripe*.30, .83, .018, .16);
+            line.castShadow = false;
+          }
+        } else if (!(vertical && horizontal)) {
           const line = box(scenery, '#e6ddbd', wx, .012, wz, vertical ? .049 : .82, .021, vertical ? .82 : .049);
           line.castShadow = false;
         }
@@ -215,7 +235,7 @@ export function terrain(city) {
   }
   soft(scenery, palette.base, 0, -.412, 0, width*TILE + .07, .55, height*TILE + .07, .14);
   root.add(tileInstances(surfaces.ground, paint('#ffffff'), .003));
-  const water = waterMaterial();
+  const water = waterMaterial(surfaces.water, theme === 'summer');
   root.add(tileInstances(surfaces.water, water, -.129));
   root.add(bake(scenery));
   const flecks = new T.InstancedMesh(plane, paint(palette.fleck), grassDetails.length);
@@ -381,6 +401,38 @@ function sculpture(parent, spec, tint) {
       soft(parent, a, 0, .82, .131, 1.12, .53, .064, .033);
       if (!spec.art?.texture) for (const y of [.72,.82,.92]) box(parent, b, 0, y, .17, .61, .025, .02);
       return { y: .82, z: .171, w: 1.06, h: .50 };
+    case 'planter': {
+      soft(parent, a, 0, .21, 0, 1.63, .36, 1.26, .06);
+      soft(parent, '#6e5a45', 0, .39, 0, 1.49, .09, 1.11, .03);
+      for (const x of [-.80, .80]) {
+        soft(parent, a, x, .43, 0, .12, .12, 1.26, .035);
+      }
+      for (const z of [-.58, .58]) {
+        soft(parent, a, 0, .43, z, 1.63, .12, .12, .035);
+      }
+      const randomize = random(spec.x * 53 + spec.y * 71);
+      for (let i = 0; i < 9; i++) {
+        const x = (i % 3 - 1) * .44 + (randomize() - .5) * .16;
+        const z = (Math.floor(i / 3) - 1) * .30 + (randomize() - .5) * .13;
+        const height = .13 + randomize() * .16;
+        rod(parent, b, x, .45 + height / 2, z, .021, .026, height, 8);
+        oval(parent, i % 2 ? c : '#efd5a0', x, .45 + height, z, .075, .049, .069);
+      }
+      return { y: .27, z: .642, w: .76, h: .23 };
+    }
+    case 'deck': {
+      soft(parent, '#b1a08b', 0, .055, 0, 1.73, .11, 1.65, .05);
+      for (let plank = -4; plank <= 4; plank++) {
+        soft(parent, a, plank * .18, .19, 0, .174, .16, 1.59, .025);
+      }
+      for (const x of [-.74, 0, .74]) rod(parent, b, x, .50, -.71, .038, .048, .66, 8);
+      soft(parent, b, 0, .80, -.71, 1.63, .085, .12, .025);
+      const seat = group(parent, 0, .26, -.20);
+      seat.scale.setScalar(.56);
+      bench(seat, 0, 0, 0);
+      soft(parent, c, .49, .39, .68, .48, .22, .12, .024);
+      return { x: .49, y: .39, z: .745, w: .43, h: .18 };
+    }
     default:
       return null;
   }
@@ -394,6 +446,8 @@ const defaultTints = {
   ramp: ['#c4b6a0','#64928d','#a9a08a'],
   play: ['#d8af7f','#bf7662','#658775'],
   board: ['#e6d3aa','#846457','#9d7b64'],
+  planter: ['#bd845f','#5b8361','#d98d95'],
+  deck: ['#c18c60','#658477','#e8d6a9'],
 };
 
 export function cityBuilding(parent, buildingData, city, textures, onTextureReady) {
@@ -408,21 +462,22 @@ export function cityBuilding(parent, buildingData, city, textures, onTextureRead
   } else if (type === 'market') {
     const stall = group(root, 0, 0, 0);
     stall.scale.setScalar(.82);
-    market(stall, 0, 0, ['#bc5b45', '#4f8a7e', '#d99a3a'][(x+y)%3], 0);
+    market(stall, 0, 0, ['#bc5b45', '#4f8a7e', '#d99a3a'][(x+y)%3], 0, city.theme === 'winter');
   } else if (type === 'house' || type === 'shop') {
     const shell = group(root);
     shell.scale.setScalar(.53);
     building(shell, 0, -.09, type === 'shop'
       ? { w: 2.68, h: 1.72, color: '#edd1a0', trim: '#75644d', tiles: ROOFS.TILE, awning: '#78a08a', sign: buildingData.label ?? '강변 상점' }
-      : { w: 2.45, h: 1.54, color: '#e4bc97', trim: '#7b5947', tiles: [ROOFS.FIR, ROOFS.MUSTARD, ROOFS.TILE][(x+y)%3] });
+      : { w: 2.45, h: 1.54, color: '#e4bc97', trim: '#7b5947', tiles: city.theme === 'winter' ? ROOFS.SNOW : [ROOFS.FIR, ROOFS.MUSTARD, ROOFS.TILE][(x+y)%3] });
     if ((x+y)%3 !== 1) shrub(root, -.69, .50, .32, true, x*9+y);
   } else if (type === 'apartment') {
     tower(root);
   } else if (type in { factory: 1, power: 1, water: 1, sewage: 1 }) {
     industrial(root, type);
   } else if (type === 'park' || type === 'stairs-park') {
-    soft(root, '#9db57b', 0, .056, 0, 1.78, .11, 1.70, .05);
-    tree(root, -.39, -.29, .66, type === 'park' && (x+y)%2 === 0 ? 'pink' : 'green', x*13+y);
+    const palette = themeOf(city);
+    soft(root, palette.grass[1], 0, .056, 0, 1.78, .11, 1.70, .05);
+    tree(root, -.39, -.29, .66, palette.trees[(x+y)%4], x*13+y);
     if (type === 'stairs-park') for (let i = 0; i < 4; i++) {
       soft(root, '#c7b69c', 0, .08 + i*.044, .79-i*.18, 1.12, .123, .27, .024);
     } else {
@@ -460,18 +515,23 @@ export function cityBuilding(parent, buildingData, city, textures, onTextureRead
   return root;
 }
 
+function rowboat(parent, x, z, hull) {
+  const boat = group(parent, x, -.17, z);
+  oval(boat, hull, 0, .08, 0, .34, .17, .79);
+  oval(boat, '#ca9b6d', 0, .196, 0, .31, .079, .74);
+  oval(boat, '#665448', 0, .22, 0, .25, .053, .64);
+  for (const z of [-.38, .04, .38]) soft(boat, '#b98861', 0, .257, z, .48, .059, .13, .025);
+  return boat;
+}
+
 export function riverProps(scene, city) {
   const row = city.tiles.indexOf('river');
   if (row < 0) return;
   const y = Math.floor(row / city.width);
   const x = Math.max(0, city.width - 4);
   const [wx,wz] = center({x,y}, city);
-  const boat = group(scene, wx, -.17, wz+.32);
+  const boat = rowboat(scene, wx, wz+.32, '#885b47');
   boat.rotation.y = Math.PI*.46;
-  oval(boat, '#885b47', 0, .08, 0, .34, .17, .79);
-  oval(boat, '#ca9b6d', 0, .196, 0, .31, .079, .74);
-  oval(boat, '#665448', 0, .22, 0, .25, .053, .64);
-  for (const z of [-.38, .04, .38]) soft(boat, '#b98861', 0, .257, z, .48, .059, .13, .025);
   // 왼쪽 아래 모서리가 물이면(바닷가 지도) 강변 노점은 놓지 않는다
   const corner = city.tiles[(city.height - 1) * city.width];
   const shore = group(scene, -city.width+1.78, 0, city.height-1.32);

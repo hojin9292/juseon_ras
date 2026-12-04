@@ -21,6 +21,7 @@ export interface SceneOptions {
   focus: Tile | null;
   ending: boolean;
   characters: SceneCharacter[];
+  photo?: boolean;
 }
 
 interface CityScene {

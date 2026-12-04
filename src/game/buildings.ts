@@ -32,6 +32,8 @@ export const HEART_LOOKS: Record<string, { name: string; emoji: string; base: st
   ramp: { name: '경사로', emoji: '♿', base: '#D6D6D6', accent: '#8ECAE6' },
   play: { name: '놀이 공간', emoji: '🛝', base: '#FFD6A5', accent: '#E63946' },
   board: { name: '안내판', emoji: '🪧', base: '#FAF3DD', accent: '#6D597A' },
+  planter: { name: '화단', emoji: '🌷', base: '#C18A65', accent: '#568468' },
+  deck: { name: '나무 마루', emoji: '🪑', base: '#C4986F', accent: '#738D7E' },
 };
 
 export function buildingName(type: string): string {

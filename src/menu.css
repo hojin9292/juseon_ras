@@ -11,7 +11,7 @@
 }
 
 .menu-header {
-  min-height: 76px;
+  min-height: 68px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -64,7 +64,7 @@
 }
 
 .menu-main {
-  padding-block: 30px 46px;
+  padding-block: 24px 40px;
 }
 
 .menu-hero {
@@ -72,7 +72,7 @@
   isolation: isolate;
   display: flex;
   align-items: center;
-  min-height: 358px;
+  min-height: 354px;
   overflow: hidden;
   border-radius: 24px;
   background: #153a31;
@@ -81,11 +81,11 @@
 
 .menu-hero-art {
   position: absolute;
-  inset: 0 0 0 auto;
-  width: 72%;
+  inset: 0;
+  width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 60% 54%;
+  object-position: 64% 54%;
   z-index: -2;
 }
 
@@ -94,15 +94,15 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, #153a31 20%, rgb(21 58 49 / 97%) 30%, rgb(21 58 49 / 70%) 46%, transparent 75%);
+  background: linear-gradient(90deg, rgb(13 38 31 / 74%), rgb(13 38 31 / 56%) 38%, transparent 71%);
 }
 
 .menu-hero-copy {
-  padding: clamp(26px, 5vw, 64px);
+  padding: 34px clamp(24px, 5vw, 60px);
 }
 
 .menu-hero h1 {
-  font-size: clamp(36px, 5vw, 62px);
+  font-size: clamp(32px, 4.8vw, 58px);
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.065em;
@@ -110,21 +110,32 @@
 
 .menu-hero p {
   margin-top: 18px;
+  max-width: 24em;
   color: #e2efdf;
   font-size: clamp(15px, 1.55vw, 18px);
   line-height: 1.7;
   word-break: keep-all;
 }
 
-.menu-modes { margin-top: 34px; }
+.menu-modes { margin-top: 28px; }
 
 .menu-modes h2 {
-  margin-bottom: 15px;
+  margin-bottom: 12px;
   font-size: clamp(20px, 3vw, 25px);
   letter-spacing: -0.045em;
 }
 
-.menu-start.btn { margin-top: 18px; font-size: 18px; padding: 12px 22px; border-radius: 999px; }
+.menu-start.btn {
+  margin-top: 24px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: #f8e4b4;
+  color: #233c2c;
+  box-shadow: 0 3px 14px #10251d50;
+  font-size: 17px;
+}
+.menu-start.btn:hover:not(:disabled) { background: #fff2d2; }
+.menu-start.btn:focus-visible { outline-color: #fff5df; }
 
 .chapter-cards {
   list-style: none;
@@ -136,17 +147,21 @@
 }
 
 .chapter-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px;
+  overflow: hidden;
   border-radius: 17px;
   border: 1px solid #e3dcd1;
   word-break: keep-all;
-  min-height: 160px;
 }
-.chapter-card strong { font-size: 21px; letter-spacing: -0.04em; }
-.chapter-icon { font-size: 30px; }
+.chapter-card-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2.15;
+  object-fit: cover;
+  object-position: center 57%;
+}
+.chapter-card-copy { display: grid; gap: 4px; padding: 12px 15px 15px; }
+.chapter-card strong { font-size: clamp(17px, 2.2vw, 21px); letter-spacing: -0.04em; }
 .chapter-no { font-size: 13px; font-weight: 700; color: #5d5547; }
 .chapter-summary { font-size: 14px; line-height: 1.5; color: #4d4a44; }
 .theme-C1 { background: #fbefee; border-color: #efd5da; }
@@ -159,13 +174,12 @@
   .menu-header { min-height: 64px; }
   .menu-main { padding-block: 18px 28px; }
   .menu-hero { min-height: 306px; }
-  .menu-hero-art { width: 84%; }
+  .menu-hero-art { object-position: 64% 51%; }
   .menu-hero::after {
-    background: linear-gradient(90deg, #153a31 6%, rgb(21 58 49 / 90%) 26%, rgb(21 58 49 / 72%) 66%, rgb(21 58 49 / 14%));
+    background: linear-gradient(90deg, rgb(13 38 31 / 88%), rgb(13 38 31 / 73%) 50%, rgb(13 38 31 / 15%));
   }
   .menu-modes { margin-top: 24px; }
   .chapter-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .chapter-card { min-height: 0; }
 }
 
 @media (max-width: 420px) {
@@ -173,8 +187,8 @@
   .menu-settings { gap: 10px; justify-content: space-between; }
   .menu-brand { font-size: 16px; }
   .menu-brand img { width: 32px; height: 32px; }
-  .menu-hero { min-height: 268px; }
-  .menu-hero h1 { font-size: clamp(31px, 9vw, 39px); }
-  .menu-hero p br { display: none; }
-  .chapter-cards { grid-template-columns: 1fr; }
+  .menu-hero { min-height: 290px; border-radius: 18px; }
+  .menu-hero h1 { font-size: clamp(25px, 8vw, 34px); word-break: keep-all; }
+  .menu-hero p { line-height: 1.6; }
+  .chapter-card-copy { padding: 9px 10px 12px; }
 }

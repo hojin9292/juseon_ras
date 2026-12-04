@@ -6,12 +6,13 @@ import { getChapter } from '../chapters';
 import { chapterCompletedCount, currentChapter, expectedTotal, getWeather } from '../storyEngine';
 import { engineOptions, useTeacherSettings } from '../teacher';
 import { displayEnergy, leaveHeart, openPanel, useHeart } from '../hooks/useHeartStore';
+import { openProjects } from '../hooks/projectActions';
 
 /** 마음 도시 HUD: 에너지·들어 준 이야기·라운드·마음 날씨 + 일기장·갤러리 */
 export function HeartHud() {
   const save = useHeart((s) => s.save);
   const energy = useHeart(displayEnergy);
-  const inRound = useHeart((s) => s.round !== null);
+  const sessionActive = useHeart((s) => s.round !== null || s.projectDraft !== null);
   const savedAt = useHeart((s) => s.savedAt);
   const fx = useHeart((s) => s.energyFx);
   const reduced = useGameState((s) => s.reducedMotion);
@@ -58,7 +59,7 @@ export function HeartHud() {
         <button
           className={`stat chapter-chip theme-${chapter.id}`}
           onClick={() => openPanel('chapters')}
-          disabled={inRound}
+          disabled={sessionActive}
           aria-label={`챕터 ${chapter.no} ${chapter.title} · 챕터 지도 열기`}
         >
           <span aria-hidden="true">{chapter.icon}</span>
@@ -96,10 +97,13 @@ export function HeartHud() {
         )}
       </div>
       <div className="hud-actions">
-        <button className="btn btn-ghost" aria-label="마음 일기장" onClick={() => openPanel('diary')} disabled={inRound}>
+        <button className="btn project-hud-button" onClick={() => openProjects()} disabled={sessionActive}>
+          <span aria-hidden="true">◇</span> 동네 프로젝트
+        </button>
+        <button className="btn btn-ghost" aria-label="마음 일기장" onClick={() => openPanel('diary')} disabled={sessionActive}>
           📔 <span className="hide-sm">마음 일기장</span>
         </button>
-        <button className="btn btn-ghost" aria-label="갤러리" onClick={() => openPanel('gallery')} disabled={inRound}>
+        <button className="btn btn-ghost" aria-label="갤러리" onClick={() => openPanel('gallery')} disabled={sessionActive}>
           🖼️ <span className="hide-sm">갤러리</span>
         </button>
         <button
@@ -114,7 +118,7 @@ export function HeartHud() {
         <button
           className="btn btn-ghost"
           aria-label="메뉴"
-          disabled={inRound}
+          disabled={sessionActive}
           onClick={() => leaveHeart()}
         >
           🏠 <span className="hide-sm">메뉴</span>

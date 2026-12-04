@@ -158,6 +158,7 @@ const TILE = ['#345352', '#496b63', '#628279', '#405e59'];
 const FIR = ['#a75842', '#bd6449', '#c67454', '#a14d3e'];
 const BLUE = ['#4e737d', '#648e96', '#7ba2a0', '#587b80'];
 const MUSTARD = ['#aa7543', '#c58c4b', '#cd9e62', '#cd9955'];
+const SNOW = ['#d4dcda', '#e7ede8', '#eff2ec', '#dfe6e2'];
 
 export function building(parent, x, z, options = {}) {
   const { w = 2.6, d = 2, h = 1.55, color = '#e8bb88', trim = '#724a3d', tiles = FIR, sign, angle = 0, stories = 1, hanok = false, awning } = options;
@@ -243,13 +244,17 @@ export function tree(parent, x, z, size, type = 'green', seed = 10) {
   const g = group(parent, x, 0, z);
   g.scale.setScalar(size);
   const rng = random(seed);
-  const colors = TREES[type];
+  const colors = TREES[type === 'snowy' ? 'pine' : type];
   between(g, '#795743', [0, 0, 0], [.04, 1.45, .02], .13, .065);
-  if (type === 'pine') {
+  if (type === 'pine' || type === 'snowy') {
     for (let i = 0; i < 4; i++) {
       const width = 1 - i * .175;
       const crown = rod(g, colors[i], .05, .90 + i * .39, .02, .08, width, .83, 10);
       crown.rotation.y = i * .22;
+      if (type === 'snowy') {
+        const snow = rod(g, SNOW[i], .05, 1.03 + i * .39, .02, .087, width * .79, .64, 10);
+        snow.rotation.y = crown.rotation.y;
+      }
     }
   } else {
     tuft(g, colors[0], 0, 1.49, 0, .81, .77, .72);
@@ -318,7 +323,7 @@ export function crate(parent, x, z, fill = '#e2aa59', scale = 1) {
   for (let i = 0; i < 6; i++) oval(g, fill, (i % 3 - 1) * .136, .251, i < 3 ? -.09 : .09, .078, .063, .079);
 }
 
-export function market(parent, x, z, color, angle = 0) {
+export function market(parent, x, z, color, angle = 0, snowy = false) {
   const g = group(parent, x, 0, z);
   g.rotation.y = angle;
   for (const a of [-1, 1]) for (const b of [-1, 1]) soft(g, '#8a644b', a * .84, .72, b * .48, .075, 1.44, .075, .025);
@@ -328,6 +333,7 @@ export function market(parent, x, z, color, angle = 0) {
     stripe.rotation.x = .1;
     soft(g, i % 2 ? '#f0dbaf' : color, (i - 4.5) * .189, 1.34, .57, .194, .16, .055, .022);
   }
+  if (snowy) soft(g, SNOW[1], 0, 1.52, -.12, 1.78, .10, .87, .072).rotation.x = .1;
   const goods = group(g, 0, .71, 0);
   crate(goods, -.52, 0, '#dc9865', .75);
   crate(goods, 0, .06, '#e5be65', .75);
@@ -335,4 +341,4 @@ export function market(parent, x, z, color, angle = 0) {
   crate(g, .91, .66, '#d4a451', .78);
 }
 
-export const ROOFS = { TILE, FIR, BLUE, MUSTARD };
+export const ROOFS = { TILE, FIR, BLUE, MUSTARD, SNOW };

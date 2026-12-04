@@ -116,11 +116,16 @@ export interface PersistResult {
   warn: boolean;
 }
 
+/** 프로젝트 변경은 진행 기록과 독립적으로 도시 한 건에 저장한다. */
+export function writeCity(save: HeartSave, city: CityState): boolean {
+  const chapter = city.chapter ?? currentChapter(save);
+  return lsSet(cityKeyFor(save.playerCode, chapter), JSON.stringify({ ...city, mode: 'heart', chapter }));
+}
+
 /** 라운드 완료 시마다 호출: 진행·도시를 함께 저장 */
 export function persistHeart(save: HeartSave, city: CityState): PersistResult {
-  const chapter = city.chapter ?? currentChapter(save);
   const a = lsSet(saveKey(save.playerCode), JSON.stringify({ ...save, cityStateRef: cityKeyFor(save.playerCode, currentChapter(save)) }));
-  const b = lsSet(cityKeyFor(save.playerCode, chapter), JSON.stringify({ ...city, mode: 'heart', chapter }));
+  const b = writeCity(save, city);
   touchIndex(save.playerCode);
   const bytes = storageUsage();
   return { ok: a && b, bytes, warn: bytes > WARN_BYTES };

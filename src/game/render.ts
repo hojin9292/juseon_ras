@@ -1,5 +1,5 @@
 import { BASE_BUILDINGS, HEART_LOOKS } from './buildings';
-import type { Building, CityState, Tile } from './types';
+import type { Building, CityState, CityTheme, Tile } from './types';
 
 export const T = 48; // 타일 한 칸의 월드 픽셀 크기
 
@@ -17,18 +17,25 @@ export function getTexture(src: string | undefined): HTMLImageElement | null {
 }
 
 const TILE_COLORS: Record<string, string> = {
-  grass: '#A7D676',
-  sand: '#EAD7A1',
-  river: '#5DA9E9',
-  road: '#8E9196',
-  bridge: '#B08968',
+  grass: '#a8b681',
+  sand: '#e0cba7',
+  river: '#589b9d',
+  road: '#8f958d',
+  bridge: '#bb956d',
 };
 
 /** 2D 지도의 챕터 계절 색 (풀밭·모래만 바뀐다) */
 const THEME_TILES: Record<string, Partial<Record<string, string>>> = {
-  autumn: { grass: '#C9B676', sand: '#E2C595' },
-  summer: { grass: '#9CCB6E', sand: '#F0DDAE', river: '#3F9BD6' },
-  winter: { grass: '#E9EDEA', sand: '#CFC8BA' },
+  autumn: { grass: '#c7b784', sand: '#e2c595' },
+  summer: { grass: '#9ab777', sand: '#eddbb4', river: '#4a9daf' },
+  winter: { grass: '#e3e9e6', sand: '#cec9bb' },
+};
+
+export const THEME_BACKDROP: Record<CityTheme, string> = {
+  spring: '#97a68c',
+  autumn: '#ad9d7d',
+  summer: '#8daaa0',
+  winter: '#bcc9ca',
 };
 
 export interface DrawOptions {
@@ -40,6 +47,10 @@ export interface DrawOptions {
 }
 
 export function drawCity(ctx: CanvasRenderingContext2D, city: CityState, o: DrawOptions) {
+  const at = (x: number, y: number) => x >= 0 && x < city.width && y >= 0 && y < city.height
+    ? city.tiles[y * city.width + x] : null;
+  const schools = city.theme === 'autumn' ? city.buildings.filter(({ type }) => type === 'school') : [];
+  const school = schools[Math.floor(schools.length / 2)];
   // 1) 바닥 타일
   for (let y = 0; y < city.height; y++) {
     for (let x = 0; x < city.width; x++) {
@@ -48,9 +59,17 @@ export function drawCity(ctx: CanvasRenderingContext2D, city: CityState, o: Draw
       const py = y * T;
       ctx.fillStyle = THEME_TILES[city.theme ?? '']?.[t] ?? TILE_COLORS[t];
       ctx.fillRect(px, py, T, T);
-      if (t === 'grass' && (x + y) % 2 === 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.06)';
-        ctx.fillRect(px, py, T, T);
+      if (t === 'grass') {
+        if ((x + y) % 2 === 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(px, py, T, T);
+        }
+        ctx.fillStyle = city.theme === 'winter' ? '#fff8' : '#65744a3b';
+        for (let fleck = 0; fleck < 3; fleck++) {
+          const dx = 5 + (x * 37 + y * 19 + fleck * 17) % 37;
+          const dy = 7 + (x * 17 + y * 31 + fleck * 19) % 35;
+          ctx.fillRect(px + dx, py + dy, 3, 1.5);
+        }
       }
       if (t === 'river') {
         ctx.strokeStyle = 'rgba(255,255,255,0.45)';
@@ -62,15 +81,22 @@ export function drawCity(ctx: CanvasRenderingContext2D, city: CityState, o: Draw
         ctx.stroke();
       }
       if (t === 'road') {
-        ctx.fillStyle = '#F1F1F1';
-        const vertical = x === 11;
-        if (vertical) ctx.fillRect(px + T / 2 - 1.5, py + 8, 3, T - 16);
-        else ctx.fillRect(px + 8, py + T / 2 - 1.5, T - 16, 3);
+        const north = at(x, y - 1);
+        const south = at(x, y + 1);
+        const vertical = north === 'road' || north === 'bridge' || south === 'road' || south === 'bridge';
+        const horizontal = at(x - 1, y) === 'road' || at(x + 1, y) === 'road';
+        ctx.fillStyle = '#e9e2cc';
+        if (school && x === school.x && y === school.y + 2 && horizontal && !vertical) {
+          for (let stripe = 0; stripe < 5; stripe++) ctx.fillRect(px + 13, py + 5 + stripe * 8, 22, 4);
+        } else if (vertical && !horizontal) ctx.fillRect(px + T / 2 - 1, py + 9, 2, T - 18);
+        else if (!vertical && horizontal) ctx.fillRect(px + 9, py + T / 2 - 1, T - 18, 2);
       }
       if (t === 'bridge') {
         ctx.fillStyle = '#7F5539';
         ctx.fillRect(px, py, 4, T);
         ctx.fillRect(px + T - 4, py, 4, T);
+        ctx.fillStyle = '#69463861';
+        for (let plank = 5; plank < T; plank += 6) ctx.fillRect(px + 4, py + plank, T - 8, 1);
       }
     }
   }
@@ -343,6 +369,29 @@ function drawHeartBody(ctx: CanvasRenderingContext2D, bd: Building, px: number, 
       ctx.strokeStyle = '#3D2C1E';
       ctx.lineWidth = 2;
       ctx.strokeRect(sx, sy, sw, sh);
+      break;
+    }
+    case 'planter': {
+      const f = box(ctx, px, py, 10, tint[0], '#67523f', 5);
+      for (let i = 0; i < 8; i++) {
+        const x = f.fx + 6 + (i % 4) * 9;
+        const y = f.top + 7 + Math.floor(i / 4) * 10;
+        ctx.fillStyle = tint[1] ?? look.accent;
+        ctx.fillRect(x - 1, y - 2, 3, 8);
+        ctx.fillStyle = i % 2 ? '#f0d8a8' : tint[2] ?? '#e38d93';
+        ctx.beginPath();
+        ctx.arc(x, y - 3, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    }
+    case 'deck': {
+      const f = box(ctx, px, py, 7, tint[0], tint[0], 4);
+      ctx.fillStyle = '#94643c';
+      for (let x = f.fx + 5; x < f.fx + f.fw - 3; x += 5) ctx.fillRect(x, f.top + 3, 1, 24);
+      ctx.fillStyle = tint[1] ?? look.accent;
+      ctx.fillRect(f.fx + 3, f.top + 3, f.fw - 6, 4);
+      ctx.fillRect(f.fx + 6, f.top + 10, f.fw - 12, 7);
       break;
     }
   }

@@ -1,6 +1,7 @@
-import heartGarden from './assets/heart-garden.webp';
+import cityCover from './assets/city-cover.webp';
 import { gameStore, setReducedMotion } from './game/gameStore';
 import { useGameState } from './game/useGame';
+import { CHAPTER_ART } from './heart/chapterArt';
 import { CHAPTERS } from './heart/chapters';
 import './menu.css';
 
@@ -29,10 +30,10 @@ export function MainMenu() {
 
         <main className="menu-main">
           <section className="menu-hero" aria-labelledby="menu-title">
-            <img className="menu-hero-art" src={heartGarden} alt="" width="1248" height="832" />
+            <img className="menu-hero-art" src={cityCover} alt="" width="1740" height="580" fetchPriority="high" />
             <div className="menu-hero-copy">
               <h1 id="menu-title">이웃의 마음을 듣고<br />공간으로 답하는 도시</h1>
-              <p>네 개의 동네, 서로 다른 사람들의 이야기를 만나<br />{' '}모두가 머물 수 있는 공간을 설계해 보세요.</p>
+              <p>이웃의 이야기를 듣고, 동네 프로젝트와 자유 설계로 나만의 도시를 만들어 보세요.</p>
               <button className="btn btn-primary menu-start" onClick={start}>
                 마음 도시 시작하기 <span aria-hidden="true">→</span>
               </button>
@@ -44,10 +45,12 @@ export function MainMenu() {
             <ol className="chapter-cards">
               {CHAPTERS.map((c) => (
                 <li key={c.id} className={`chapter-card theme-${c.id}`}>
-                  <span className="chapter-icon" aria-hidden="true">{c.icon}</span>
-                  <span className="chapter-no">챕터 {c.no} · {c.season}</span>
-                  <strong>{c.title}</strong>
-                  <span className="chapter-summary">{c.summary}</span>
+                  <img className="chapter-card-art" src={CHAPTER_ART[c.id]} alt="" width="600" height="400" decoding="async" />
+                  <div className="chapter-card-copy">
+                    <span className="chapter-no">챕터 {c.no} · {c.season}</span>
+                    <strong>{c.title}</strong>
+                    <span className="chapter-summary">{c.summary}</span>
+                  </div>
                 </li>
               ))}
             </ol>

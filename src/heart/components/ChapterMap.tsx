@@ -1,11 +1,13 @@
-import guide from '../../assets/guide.webp';
+import { HojinMessage } from '../../game/Guide';
 import { Modal } from '../../ui/Modal';
-import { CHAPTERS } from '../chapters';
+import { CHAPTER_ART } from '../chapterArt';
+import { CHAPTERS, getChapter } from '../chapters';
+import { districtProjects, projectBuilds } from '../projects';
+import { loadAllCities } from '../save';
 import { chapterCompletedCount, currentChapter, isChapterDone, isChapterOpen } from '../storyEngine';
 import { chapterStories } from '../stories';
 import { useTeacherSettings } from '../teacher';
 import { finishChapterIntro, goChapter, openPanel, useHeart } from '../hooks/useHeartStore';
-import { getChapter } from '../chapters';
 
 /** 📚 챕터 지도: 네 동네의 진행 상태와 이동 */
 export function ChapterMap() {
@@ -13,6 +15,7 @@ export function ChapterMap() {
   const settings = useTeacherSettings();
   if (!save) return null;
   const current = currentChapter(save);
+  const cities = loadAllCities(save.playerCode);
   return (
     <Modal title="📚 챕터 지도" size="lg" onClose={() => openPanel(null)}>
       <div className="chapter-map">
@@ -25,15 +28,19 @@ export function ChapterMap() {
             const heard = chapterCompletedCount(save, c.id);
             const all = chapterStories(c.id);
             const base = all.filter((s) => !s.locked).length;
+            const city = cities[c.id];
+            const projects = districtProjects(c.id);
+            const completeProjects = city ? projects.filter((project) => projectBuilds(city, project).every(Boolean)).length : 0;
             return (
               <li key={c.id} className={`chapter-item theme-${c.id} ${here ? 'here' : ''} ${open ? '' : 'locked'}`}>
-                <span className="chapter-item-icon" aria-hidden="true">{open ? c.icon : '🔒'}</span>
+                <img className="chapter-item-art" src={CHAPTER_ART[c.id]} alt="" width="90" height="90" decoding="async" />
                 <div className="chapter-item-copy">
                   <span className="chapter-item-no">챕터 {c.no} · {c.season}</span>
                   <strong>{c.title}</strong>
                   <span className="chapter-item-summary">{c.summary}</span>
                   <span className="chapter-item-state">
-                    {done ? '✅ 완성했어요' : !open ? '앞 챕터를 마치면 열려요' : heard > 0 ? `이야기 ${heard}개 들음` : `이야기 ${base}~${all.length}개`}
+                    {done ? '✅ 이야기 완료' : !open ? '앞 챕터를 마치면 열려요' : heard > 0 ? `이야기 ${heard}개 들음` : `이야기 ${base}~${all.length}개`}
+                    {open && <> · 프로젝트 {completeProjects}/{projects.length}</>}
                   </span>
                 </div>
                 {here ? (
@@ -60,20 +67,17 @@ export function ChapterIntro() {
   return (
     <Modal title={`챕터 ${c.no} · ${c.title}`} size="md" className={`chapter-intro theme-${c.id}`}>
       <div className="tutorial">
-        <div className="chapter-intro-banner" aria-hidden="true">
-          <span>{c.icon}</span>
-          <b>{c.season}</b>
+        <div className="chapter-intro-banner">
+          <img src={CHAPTER_ART[c.id]} alt="" width="600" height="400" />
+          <b><span aria-hidden="true">{c.icon}</span> {c.season}</b>
         </div>
-        <div className="tut-scene">
-          <img className="tut-guide" src={guide} alt="" width="94" height="94" />
-          <div className="tut-bubble">
-            <div className="tut-lines">
-              {c.intro.map((line) => (
-                <p key={line}>{line}</p>
-              ))}
-            </div>
+        <HojinMessage pose="reading">
+          <div className="tut-lines">
+            {c.intro.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
           </div>
-        </div>
+        </HojinMessage>
         <ul className="chapter-topics" aria-label="이 챕터에서 생각해 볼 것">
           {c.topics.map((t) => (
             <li key={t}># {t}</li>

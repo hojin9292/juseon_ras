@@ -11,6 +11,7 @@ import { STORIES, getStory } from '../stories';
 import { currentChapter, getNextStory, storyTile } from '../storyEngine';
 import { engineOptions, useTeacherSettings } from '../teacher';
 import type { HeartSave, Reaction } from '../types';
+import { selectProjectTile } from '../hooks/projectActions';
 import {
   cancelPlacing,
   draftReactions,
@@ -25,6 +26,7 @@ import { Diary } from './Diary';
 import { EndingCard } from './Ending';
 import { Gallery } from './Gallery';
 import { HeartHud } from './HeartHud';
+import { ProjectPlacement, ProjectsPanel, ProjectStudio } from './Projects';
 import { MOOD_ICON, MOOD_LABEL } from './steps/ReflectStep';
 import { RoundModal } from './RoundModal';
 import { Tutorial } from './Tutorial';
@@ -71,6 +73,7 @@ export function HeartGame() {
   const save = useHeart((s) => s.save);
   const round = useHeart((s) => s.round);
   const panel = useHeart((s) => s.panel);
+  const projectActive = useHeart((s) => s.projectDraft !== null);
   const previewUnlockId = useHeart((s) => s.previewUnlockId);
   const placing = useGameState((s) => s.placing);
   const reduced = useGameState((s) => s.reducedMotion);
@@ -131,9 +134,9 @@ export function HeartGame() {
   });
   // 현재 주민은 대화 중에도 같은 자리에 남는다.
   if (story && !ending) characters.set(story.resident.avatar, {
-    id: story.resident.avatar, tile: storyTile(story, save), active: !round,
+    id: story.resident.avatar, tile: storyTile(story, save), active: !round && !projectActive,
   });
-  if (story && !round && !ending) {
+  if (story && !round && !ending && !projectActive) {
     overlays.push({
       id: `marker-${story.id}`,
       characterId: story.resident.avatar,
@@ -199,6 +202,10 @@ export function HeartGame() {
   }
 
   const onTileClick = (t: Tile) => {
+    if (projectActive) {
+      selectProjectTile(t);
+      return;
+    }
     if (round?.step === 'placing') {
       placeAt(t);
       return;
@@ -213,7 +220,9 @@ export function HeartGame() {
     <div className={`game heart-mode theme-${chapterId}`}>
       <HeartHud />
       <main className="map-area">
-        <CityCanvas overlays={overlays} characters={[...characters.values()]} onTileClick={onTileClick} highlightId={round?.placed?.buildingId ?? null} />
+        <CityCanvas overlays={overlays} characters={[...characters.values()]} onTileClick={onTileClick}
+          highlightId={round?.placed?.buildingId ?? null} keyboardNavigation={projectActive} />
+        {projectActive && <ProjectPlacement />}
         {round?.step === 'placing' && placing && (
           <div className="placing-banner" role="status">
             <span>
@@ -234,7 +243,7 @@ export function HeartGame() {
             </button>
           </div>
         )}
-        <GuideBubble />
+        {!panel && !projectActive && (!round || round.step === 'placing' || previewUnlockId) && <GuideBubble />}
         <Toast />
       </main>
       <RoundModal />
@@ -243,6 +252,8 @@ export function HeartGame() {
       {panel === 'gallery' && <Gallery />}
       {panel === 'chapters' && <ChapterMap />}
       {panel === 'chapter-intro' && <ChapterIntro />}
+      {panel === 'projects' && <ProjectsPanel />}
+      {projectActive && <ProjectStudio />}
       {ending && endingCardOpen && <EndingCard />}
     </div>
   );
