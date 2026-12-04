@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { buildingName } from './buildings';
 import { FacilityInfo, facilityOverlays } from './FacilityLabels';
 import { allowedTiles, buildingAt, nearestAllowedTile, tileAt } from './city';
@@ -34,6 +34,13 @@ interface Cam {
   angle: number;
 }
 
+interface MapDrag {
+  id: number;
+  x: number;
+  y: number;
+  moved: boolean;
+}
+
 const arrowOffsets: Partial<Record<string, Tile>> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
@@ -54,6 +61,12 @@ const defaultView: SceneView = { zoom: 1, angle: 0 };
 function boundedCenter(target: number, length: number, visibleLength: number) {
   const margin = Math.min(length, visibleLength) / 2;
   return Math.max(margin, Math.min(length - margin, target));
+}
+
+function screenDelta(cam: Cam, dx: number, dy: number): Tile {
+  const cos = Math.cos(-cam.angle);
+  const sin = Math.sin(-cam.angle);
+  return { x: (dx * cos - dy * sin) / cam.zoom, y: (dx * sin + dy * cos) / cam.zoom };
 }
 
 function downloadCityPhoto(canvas: HTMLCanvasElement, chapter: string) {
@@ -81,6 +94,9 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
   const threeCanvas = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<ReturnType<typeof makeCityScene>>(null);
   const viewRef = useRef<SceneView>(defaultView);
+  const dragRef = useRef<MapDrag | null>(null);
+  const ignoreClick = useRef(false);
+  const [dragging, setDragging] = useState(false);
   const pendingPhoto = useRef(false);
   const itemsRef = useRef({ overlays, characters });
 
@@ -143,6 +159,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
 
   useEffect(() => {
     let raf = 0;
+    let cameraSeq = gameStore.get().camera.seq;
     const start = performance.now();
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
@@ -154,6 +171,12 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       const cw = wrap.clientWidth;
       const ch = wrap.clientHeight;
       if (!cw || !ch) return;
+      if (s.camera.seq !== cameraSeq) {
+        cameraSeq = s.camera.seq;
+        viewRef.current = { ...viewRef.current, center: undefined };
+      }
+      const view = viewRef.current;
+      const movingByDrag = dragRef.current?.moved;
       const world = worldRef.current;
       const { overlays, characters } = itemsRef.current;
       const t = now - start;
@@ -162,10 +185,10 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       pendingPhoto.current = false;
       const scene = useThreeRef.current && sceneRef.current;
       if (scene) {
-        scene.render({ width: cw, height: ch }, c, viewRef.current, {
+        scene.render({ width: cw, height: ch }, c, view, {
           time: t, allowed: allowedRef.current, hover: hoverRef.current, cursor,
           highlightId: highlightRef.current, reducedMotion: s.reducedMotion,
-          focus: s.camera.focus ?? null, ending: Boolean(s.camera.ending), characters, photo,
+          focus: s.camera.focus ?? null, ending: Boolean(s.camera.ending), characters, photo, dragging: movingByDrag,
         });
         if (photo && threeCanvas.current) downloadCityPhoto(threeCanvas.current, c.chapter ?? 'C1');
         if (world) {
@@ -185,13 +208,11 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
         canvas.width = Math.round(cw * dpr);
         canvas.height = Math.round(ch * dpr);
-        canvas.style.width = `${cw}px`;
-        canvas.style.height = `${ch}px`;
       }
       const W = c.width * T;
       const H = c.height * T;
       const fit = Math.min(cw / W, ch / H) * 0.97;
-      const zoom = fit * viewRef.current.zoom;
+      const zoom = fit * view.zoom;
       let target: Cam = { cx: W / 2, cy: H / 2, zoom, angle: 0 };
       if (s.camera.ending) {
         const k = s.reducedMotion ? 0 : t / 1000;
@@ -213,9 +234,13 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
           angle: 0,
         };
       }
+      if (view.center && !s.camera.ending) {
+        target.cx = boundedCenter(W / 2 + view.center.x * T, W, cw / target.zoom);
+        target.cy = boundedCenter(H / 2 + view.center.y * T, H, ch / target.zoom);
+      }
       const cam = camRef.current;
       if (cam.zoom === 1 && cam.cx === 0) Object.assign(cam, target);
-      const k = s.reducedMotion ? 1 : 0.08;
+      const k = s.reducedMotion || movingByDrag ? 1 : 0.08;
       cam.cx += (target.cx - cam.cx) * k;
       cam.cy += (target.cy - cam.cy) * k;
       cam.zoom += (target.zoom - cam.zoom) * k;
@@ -269,20 +294,68 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
     const c = gameStore.get().city;
     if (!wrap || !c) return null;
     const r = wrap.getBoundingClientRect();
+    if (clientX < r.left || clientX >= r.right || clientY < r.top || clientY >= r.bottom) return null;
     if (useThreeRef.current && sceneRef.current) return sceneRef.current.tileAt(clientX - r.left, clientY - r.top);
     const cam = camRef.current;
-    let x = clientX - r.left - r.width / 2;
-    let y = clientY - r.top - r.height / 2;
-    const cos = Math.cos(-cam.angle);
-    const sin = Math.sin(-cam.angle);
-    [x, y] = [x * cos - y * sin, x * sin + y * cos];
-    const wx = x / cam.zoom + cam.cx;
-    const wy = y / cam.zoom + cam.cy;
+    const offset = screenDelta(cam, clientX - r.left - r.width / 2, clientY - r.top - r.height / 2);
+    const wx = offset.x + cam.cx;
+    const wy = offset.y + cam.cy;
     const tx = Math.floor(wx / T);
     const ty = Math.floor(wy / T);
     if (tx < 0 || ty < 0 || tx >= c.width || ty >= c.height) return null;
     return { x: tx, y: ty };
   };
+
+  function startDrag(event: PointerEvent<HTMLCanvasElement>) {
+    if (dragRef.current || !event.isPrimary || event.button !== 0 || gameStore.get().camera.ending) return;
+    ignoreClick.current = false;
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrag(event: PointerEvent<HTMLCanvasElement>) {
+    const drag = dragRef.current;
+    const { city } = gameStore.get();
+    const wrap = wrapRef.current;
+    if (!drag || drag.id !== event.pointerId || !city || !wrap) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      hoverRef.current = null;
+      setDragging(true);
+    }
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+
+    const view = viewRef.current;
+    const scene = useThreeRef.current && sceneRef.current;
+    if (scene) {
+      const center = scene.panBy(dx, dy, view.center);
+      if (center) viewRef.current = { ...view, center };
+      return;
+    }
+    const cam = camRef.current;
+    const offset = screenDelta(cam, dx, dy);
+    const width = city.width * T;
+    const height = city.height * T;
+    const visibleWidth = wrap.clientWidth / cam.zoom;
+    const visibleHeight = wrap.clientHeight / cam.zoom;
+    const cx = boundedCenter(view.center ? width / 2 + view.center.x * T : cam.cx, width, visibleWidth);
+    const cy = boundedCenter(view.center ? height / 2 + view.center.y * T : cam.cy, height, visibleHeight);
+    const x = boundedCenter(cx - offset.x, width, visibleWidth);
+    const y = boundedCenter(cy - offset.y, height, visibleHeight);
+    viewRef.current = { ...view, center: { x: (x - width / 2) / T, y: (y - height / 2) / T } };
+  }
+
+  function finishDrag(event: PointerEvent<HTMLCanvasElement>) {
+    const drag = dragRef.current;
+    if (drag?.id !== event.pointerId) return;
+    dragRef.current = null;
+    ignoreClick.current = drag.moved;
+    if (drag.moved) setDragging(false);
+  }
 
   const showCursor = (tile: Tile) => {
     cursorRef.current = tile;
@@ -331,7 +404,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       ref={wrapRef}
       className={`city-wrap ${useThree ? "map-in-three" : ""}`}
       onPointerMove={(e) => {
-        hoverRef.current = toTile(e.clientX, e.clientY);
+        if (!dragRef.current?.moved) hoverRef.current = toTile(e.clientX, e.clientY);
       }}
       onPointerLeave={() => {
         hoverRef.current = null;
@@ -340,18 +413,30 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       <canvas ref={threeCanvas} className="city-three" hidden={!useThree} aria-hidden="true" />
       <canvas
         ref={canvasRef}
-        className="city-canvas"
+        className={`city-canvas${dragging ? ' is-dragging' : ''}`}
         aria-label="도시 지도"
         role={keyboardNavigation ? 'application' : 'img'}
         tabIndex={keyboardNavigation ? 0 : undefined}
         aria-describedby={keyboardNavigation ? keyboardHelpId : undefined}
         onKeyDown={keyboardNavigation ? onMapKeyDown : undefined}
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={(event) => {
+          moveDrag(event);
+          finishDrag(event);
+        }}
+        onPointerCancel={finishDrag}
+        onLostPointerCapture={finishDrag}
         onFocus={keyboardNavigation ? () => showCursor(cursorRef.current ?? keyboardStart()) : undefined}
         onBlur={keyboardNavigation ? () => {
           cursorFocusRef.current = false;
           setKeyboardTile(null);
         } : undefined}
         onClick={(e) => {
+          if (ignoreClick.current) {
+            ignoreClick.current = false;
+            return;
+          }
           const t = toTile(e.clientX, e.clientY);
           if (!t) return;
           if (keyboardNavigation) {

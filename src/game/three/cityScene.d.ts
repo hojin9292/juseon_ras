@@ -9,6 +9,8 @@ export interface SceneCharacter {
 export interface SceneView {
   zoom: number;
   angle: number;
+  /** 지도 중앙을 기준으로 한 타일 단위의 시점. */
+  center?: Tile;
 }
 
 export interface SceneOptions {
@@ -22,12 +24,14 @@ export interface SceneOptions {
   ending: boolean;
   characters: SceneCharacter[];
   photo?: boolean;
+  dragging?: boolean;
 }
 
 interface CityScene {
   render(size: { width: number; height: number }, city: CityState, view: SceneView, options: SceneOptions): void;
   project(tile: Tile, dx: number, dy: number, residentId?: string, buildingId?: string): { x: number; y: number };
   tileAt(x: number, y: number): Tile | null;
+  panBy(dx: number, dy: number, previous?: Tile): Tile | null;
   dispose(): void;
 }
 

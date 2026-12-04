@@ -187,11 +187,11 @@ export function makeCityScene(canvas, onContextLost) {
     const reduced = options.reducedMotion || reducedDevice;
     const time = reduced ? 0 : options.time / 1000;
     const focus = options.focus ? center(options.focus, city) : [0, 0];
-    const easing = !cameraReady || reduced ? 1 : .11;
+    const easing = !cameraReady || reduced || options.dragging ? 1 : .11;
     cameraReady = true;
     const target = {
-      x: options.ending ? Math.cos(time * .24) * 1.3 : focus[0] * .71,
-      z: options.ending ? Math.sin(time * .24) * .65 : focus[1] * .62,
+      x: options.ending ? Math.cos(time * .24) * 1.3 : (view.center ? view.center.x * TILE : focus[0] * .71),
+      z: options.ending ? Math.sin(time * .24) * .65 : (view.center ? view.center.y * TILE : focus[1] * .62),
       azimuth: .14 + view.angle + (options.ending ? Math.sin(time*.15)*.15 : 0),
       elevation: .83,
       zoom: view.zoom * (options.ending ? .92 : options.focus ? 1.48 : 1),
@@ -262,13 +262,31 @@ export function makeCityScene(canvas, onContextLost) {
     renderer.render(scene, camera);
   }
 
-  function tileAt(x, y) {
+  function groundAt(x, y) {
     if (!currentCity || !cameraReady) return null;
     ndc.set(x / width * 2 - 1, 1 - y / height * 2);
     caster.setFromCamera(ndc, camera);
-    const { ray } = caster;
-    const ground = ray.intersectPlane(groundPlane, point);
+    return caster.ray.intersectPlane(groundPlane, point);
+  }
+
+  function panBy(dx, dy, previous) {
+    const start = groundAt(0, 0);
+    if (!start) return null;
+    const { x, z } = start;
+    const end = groundAt(dx, dy);
+    if (!end) return null;
+    const halfWidth = currentCity.width / 2;
+    const halfHeight = currentCity.height / 2;
+    return {
+      x: T.MathUtils.clamp((previous?.x ?? cameraPose.x / TILE) + (x - end.x) / TILE, -halfWidth, halfWidth),
+      y: T.MathUtils.clamp((previous?.y ?? cameraPose.z / TILE) + (z - end.z) / TILE, -halfHeight, halfHeight),
+    };
+  }
+
+  function tileAt(x, y) {
+    const ground = groundAt(x, y);
     if (!ground) return null;
+    const { ray } = caster;
     let nearest = ray.origin.distanceToSquared(ground);
     let picked;
     for (const { tile, bounds } of modelBounds) {
@@ -303,7 +321,7 @@ export function makeCityScene(canvas, onContextLost) {
   }
   canvas.addEventListener('webglcontextlost', contextLost);
 
-  return { render, tileAt, project, dispose() {
+  return { render, tileAt, panBy, project, dispose() {
     canvas.removeEventListener('webglcontextlost', contextLost);
     clearArchitecture();
     terrainModel?.dispose();
