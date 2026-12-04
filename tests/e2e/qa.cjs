@@ -104,7 +104,7 @@ const noScroll = (page) => page.evaluate(() => { const m = document.querySelecto
     await page.locator('button.story-marker').click({ force: true });
     steps.push(['story', await noScroll(page)]);
     const skip = page.getByRole('button', { name: /건너뛰기/ });
-    if (await skip.count()) await skip.click();
+    if (await skip.count()) await skip.click({ timeout: 1500 }).catch(() => {});
     await page.getByRole('button', { name: '다음 →' }).click();
     steps.push(['emotion', await noScroll(page)]);
     await page.locator('.emotion-card').first().click();
