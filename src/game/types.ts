@@ -1,5 +1,8 @@
-// 도시 빌더(서울) 공통 타입 — 경제 모드와 마음 도시 모드가 함께 사용한다.
-export type GameMode = 'economy' | 'heart';
+// 마음 도시 공통 타입
+export type GameMode = 'heart';
+
+/** 챕터별 계절·배경 테마 */
+export type CityTheme = 'spring' | 'autumn' | 'summer' | 'winter';
 
 export type TileKind = 'grass' | 'river' | 'road' | 'bridge' | 'sand';
 
@@ -17,7 +20,7 @@ export interface BuildingArt {
 
 export interface Building {
   id: string;
-  /** 경제 건물 키(house, shop …) 또는 마음 도시 buildType(mural, green …) */
+  /** 배경 건물 키(house, shop …) 또는 마음 도시 buildType(mural, green …) */
   type: string;
   x: number;
   y: number;
@@ -34,9 +37,9 @@ export interface CityState {
   height: number;
   tiles: TileKind[];
   buildings: Building[];
-  coins: number;
-  population: number;
-  month: number;
+  /** 챕터 id (C1~C4). 구버전 기록에는 없다 → C1 */
+  chapter?: string;
+  theme?: CityTheme;
 }
 
 export interface Tile {

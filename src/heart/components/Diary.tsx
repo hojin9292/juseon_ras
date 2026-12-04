@@ -10,6 +10,8 @@ import { findResponse } from '../storyEngine';
 import type { HeartSave } from '../types';
 import { openPanel, supplement, useHeart } from '../hooks/useHeartStore';
 import { ArtThumb } from './ArtThumb';
+import { ChapterTabs, inFilter, type ChapterFilter } from './ChapterTabs';
+import { currentChapter } from '../storyEngine';
 
 function IntensityBar({ n }: { n: number }) {
   return (
@@ -21,10 +23,10 @@ function IntensityBar({ n }: { n: number }) {
   );
 }
 
-function Summary({ save }: { save: HeartSave }) {
+function Summary({ save, filter }: { save: HeartSave; filter: ChapterFilter }) {
   const emoCount = new Map<string, number>();
   const colorCount = new Map<string, number>();
-  save.rounds.forEach((r) => {
+  save.rounds.filter((r) => inFilter(r.storyId, filter)).forEach((r) => {
     emoCount.set(r.emotion, (emoCount.get(r.emotion) ?? 0) + 1);
     r.design.palette.forEach((c) => colorCount.set(c, (colorCount.get(c) ?? 0) + 1));
   });
@@ -68,13 +70,17 @@ export function Diary() {
   const save = useHeart((s) => s.save);
   const [editing, setEditing] = useState<number | null>(null);
   const [text, setText] = useState('');
+  const [filter, setFilter] = useState<ChapterFilter>(() => (save ? currentChapter(save) : 'all'));
   if (!save) return null;
+  const shown = save.rounds.filter((r) => inFilter(r.storyId, filter)).length;
   return (
     <Modal title="📔 마음 일기장" size="xl" onClose={() => openPanel(null)}>
       <div className="diary">
-        {save.rounds.length === 0 && <p className="hint">아직 들은 이야기가 없어요. 지도에서 💬를 눌러 보세요.</p>}
+        <ChapterTabs save={save} value={filter} onChange={setFilter} />
+        {shown === 0 && <p className="hint">아직 들은 이야기가 없어요. 지도에서 주민 이름표를 눌러 보세요.</p>}
         <div className="diary-cards">
           {save.rounds.map((r, i) => {
+            if (!inFilter(r.storyId, filter)) return null;
             const story = getStory(r.storyId);
             const resp = story ? findResponse(story, r.responseId) : undefined;
             const e = emotionInfo(r.emotion);
@@ -128,7 +134,7 @@ export function Diary() {
             );
           })}
         </div>
-        <Summary save={save} />
+        <Summary save={save} filter={filter} />
         <div className="step-foot">
           <span className="hint">기록은 이 기기에만 저장돼요. 다른 기기로 옮기려면 파일로 저장하세요.</span>
           <button

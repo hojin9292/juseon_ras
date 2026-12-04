@@ -1,13 +1,15 @@
 import { MAP_H, MAP_W } from '../game/city';
-import { STORIES, getStory } from './stories';
+import { CHAPTERS, DEFAULT_CHAPTER } from './chapters';
+import { STORIES, finalStoryOf, getStory } from './stories';
 import type { EngineOptions, HeartSave, Mood, Reaction, RoundLog, Story, StoryResponse } from './types';
 
 export const START_ENERGY = 30;
 export const SUPPLEMENT_BONUS = 5;
 export const DEFAULT_MAX_STORIES = 7;
 
-export function cityKeyFor(code: string): string {
-  return `heartcity:v1:${code}:city`;
+/** 챕터별 도시 저장 키. 챕터 1은 구버전과 같은 키를 쓴다 */
+export function cityKeyFor(code: string, chapter: string = DEFAULT_CHAPTER): string {
+  return chapter === DEFAULT_CHAPTER ? `heartcity:v1:${code}:city` : `heartcity:v1:${code}:city:${chapter}`;
 }
 
 export function newHeartSave(playerCode: string): HeartSave {
@@ -19,6 +21,62 @@ export function newHeartSave(playerCode: string): HeartSave {
     unlocked: [],
     completed: [],
     cityStateRef: cityKeyFor(playerCode),
+    chapter: DEFAULT_CHAPTER,
+  };
+}
+
+// ---------------- 챕터 ----------------
+export function currentChapter(save: HeartSave): string {
+  return save.chapter && CHAPTERS.some((c) => c.id === save.chapter) ? save.chapter : DEFAULT_CHAPTER;
+}
+
+function chapterFor(save: HeartSave, opts: EngineOptions): string {
+  return opts.chapter ?? currentChapter(save);
+}
+
+const storyChapter = (id: string) => getStory(id)?.chapter;
+
+/** 그 챕터에서 진행한 라운드 */
+export function chapterRounds(save: HeartSave, chapter: string = currentChapter(save)): RoundLog[] {
+  return save.rounds.filter((r) => storyChapter(r.storyId) === chapter);
+}
+
+/** 챕터 완료 = 그 챕터의 마지막 사연을 마쳤다 */
+export function isChapterDone(save: HeartSave, chapter: string): boolean {
+  const final = finalStoryOf(chapter);
+  return !!final && save.completed.includes(final.id);
+}
+
+export type ChapterMode = 'sequential' | 'open';
+
+/** 순서대로 모드: 앞 챕터를 마쳐야 다음 챕터가 열린다 */
+export function isChapterOpen(save: HeartSave, chapter: string, mode: ChapterMode = 'sequential'): boolean {
+  const idx = CHAPTERS.findIndex((c) => c.id === chapter);
+  if (idx < 0) return false;
+  if (mode === 'open' || idx === 0) return true;
+  return isChapterDone(save, CHAPTERS[idx - 1].id);
+}
+
+export function nextChapterId(chapter: string): string | null {
+  const idx = CHAPTERS.findIndex((c) => c.id === chapter);
+  return idx >= 0 && idx < CHAPTERS.length - 1 ? CHAPTERS[idx + 1].id : null;
+}
+
+export function allChaptersDone(save: HeartSave): boolean {
+  return CHAPTERS.every((c) => isChapterDone(save, c.id));
+}
+
+/** 챕터 이동: 에너지는 챕터별로 따로 쌓인다 (새 챕터는 30에서 시작) */
+export function switchChapter(save: HeartSave, chapter: string): HeartSave {
+  const from = currentChapter(save);
+  if (from === chapter) return save;
+  const energyByChapter = { ...(save.energyByChapter ?? {}), [from]: save.energy };
+  return {
+    ...save,
+    chapter,
+    energy: energyByChapter[chapter] ?? START_ENERGY,
+    energyByChapter,
+    cityStateRef: cityKeyFor(save.playerCode, chapter),
   };
 }
 
@@ -31,6 +89,7 @@ export function reflectionBonus(text: string): number {
 }
 
 function enabledFilter(opts: EngineOptions) {
+  // 교사가 고른 목록이 있어도 챕터 마지막 사연은 늘 포함
   const enabled = opts.enabled ? new Set(opts.enabled) : null;
   return (s: Story) => !!s.final || !enabled || enabled.has(s.id);
 }
@@ -38,8 +97,10 @@ function enabledFilter(opts: EngineOptions) {
 /** 지금 진행 가능한(마지막 사연 제외) 사연 후보 */
 export function availableStories(save: HeartSave, opts: EngineOptions = {}): Story[] {
   const isEnabled = enabledFilter(opts);
+  const chapter = chapterFor(save, opts);
   return STORIES.filter(
     (s) =>
+      s.chapter === chapter &&
       !s.final &&
       isEnabled(s) &&
       !save.completed.includes(s.id) &&
@@ -48,15 +109,23 @@ export function availableStories(save: HeartSave, opts: EngineOptions = {}): Sto
 }
 
 /**
- * 다음 사연 고르기
+ * 다음 사연 고르기 (현재 챕터 안에서)
  * 1) 미완료 & (locked가 아니거나 unlocked에 포함)
- * 2) S08(final)은 나머지가 모두 완료됐거나 진행한 사연 수가 maxStories(기본 7) 이상일 때만
+ * 2) 챕터 마지막 사연은 나머지가 모두 완료됐거나 진행한 사연 수가 maxStories(기본 7) 이상일 때만
  * 3) 막 unlock된 사연을 바로 다음으로 우선, 그 외는 order 오름차순
  */
+function nonFinalDoneIn(save: HeartSave, chapter: string): number {
+  return save.completed.filter((id) => {
+    const s = getStory(id);
+    return s && !s.final && s.chapter === chapter;
+  }).length;
+}
+
 export function getNextStory(save: HeartSave, opts: EngineOptions = {}): Story | null {
   const maxStories = opts.maxStories ?? DEFAULT_MAX_STORIES;
-  const final = STORIES.find((s) => s.final);
-  const nonFinalDone = save.completed.filter((id) => !getStory(id)?.final).length;
+  const chapter = chapterFor(save, opts);
+  const final = finalStoryOf(chapter);
+  const nonFinalDone = nonFinalDoneIn(save, chapter);
   const candidates = availableStories(save, opts);
   if (candidates.length === 0 || nonFinalDone >= maxStories) {
     return final && !save.completed.includes(final.id) ? final : null;
@@ -68,26 +137,32 @@ export function getNextStory(save: HeartSave, opts: EngineOptions = {}): Story |
   return [...candidates].sort((a, b) => a.order - b.order)[0];
 }
 
-/** 이번 플레이에서 예상되는 전체 사연 수 (HUD "들어 준 이야기 n / m") */
+/** 이번 챕터에서 예상되는 전체 사연 수 (HUD "들어 준 이야기 n / m") */
 export function expectedTotal(save: HeartSave, opts: EngineOptions = {}): number {
   const maxStories = opts.maxStories ?? DEFAULT_MAX_STORIES;
-  const nonFinalDone = save.completed.filter((id) => !getStory(id)?.final).length;
+  const nonFinalDone = nonFinalDoneIn(save, chapterFor(save, opts));
   const remaining = availableStories(save, opts).length;
   return Math.min(nonFinalDone + remaining, maxStories) + 1;
+}
+
+/** 이번 챕터에서 들어 준 이야기 수 */
+export function chapterCompletedCount(save: HeartSave, chapter: string = currentChapter(save)): number {
+  return save.completed.filter((id) => storyChapter(id) === chapter).length;
 }
 
 export function findResponse(story: Story, responseId: string): StoryResponse | undefined {
   return story.responses.find((r) => r.id === responseId);
 }
 
-/** '@warm' 자리표시를 이전에 warm 반응을 보인 주민 1명으로 바꾼다 (S08) */
+/** '@warm' 자리표시를 같은 챕터에서 warm 반응을 보인 주민 1명으로 바꾼다 (챕터 마지막 사연) */
 export function resolveReactions(save: HeartSave, response: StoryResponse): Reaction[] {
+  const rounds = chapterRounds(save);
   return response.reactions.map((r) => {
     if (r.residentId !== '@warm') return r;
     let who = 'neighbor';
-    for (let i = save.rounds.length - 1; i >= 0 && who === 'neighbor'; i--) {
-      const reacts = roundReactions(save.rounds[i]);
-      const warm = reacts.find((x) => x.mood === 'warm' && x.residentId !== 'me' && !x.residentId.startsWith('@'));
+    for (let i = rounds.length - 1; i >= 0 && who === 'neighbor'; i--) {
+      const reacts = roundReactions(rounds[i]);
+      const warm = reacts.find((x) => x.mood === 'warm' && !/^me\d?$/.test(x.residentId) && x.residentId !== 'neighbor' && !x.residentId.startsWith('@'));
       if (warm) who = warm.residentId;
     }
     return { ...r, residentId: who };
@@ -115,9 +190,9 @@ export interface Weather {
   label: string;
 }
 
-/** 최근 3개 라운드의 mood 합계로 도시 마음 날씨를 정한다 (숫자는 화면에 노출하지 않음) */
-export function getWeather(save: HeartSave): Weather {
-  const sum = save.rounds.slice(-3).reduce((acc, r) => acc + roundMoodScore(r), 0);
+/** 이번 챕터 최근 3개 라운드의 mood 합계로 도시 마음 날씨를 정한다 (숫자는 화면에 노출하지 않음) */
+export function getWeather(save: HeartSave, chapter: string = currentChapter(save)): Weather {
+  const sum = chapterRounds(save, chapter).slice(-3).reduce((acc, r) => acc + roundMoodScore(r), 0);
   if (sum >= 2) return { key: 'sunny', icon: '☀️', label: '맑음' };
   if (sum === 1) return { key: 'partly', icon: '🌤', label: '구름 조금' };
   if (sum === 0) return { key: 'cloudy', icon: '⛅', label: '흐림' };

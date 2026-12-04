@@ -1,4 +1,7 @@
 import { RESIDENTS } from './residents';
+import { STORIES_C2 } from './storiesC2';
+import { STORIES_C3 } from './storiesC3';
+import { STORIES_C4 } from './storiesC4';
 import type { Story } from './types';
 
 /**
@@ -7,9 +10,10 @@ import type { Story } from './types';
  * - S08은 항상 마지막.
  * 모든 주민은 역할명으로만 부른다(실명 금지).
  */
-export const STORIES: Story[] = [
+const STORIES_C1: Story[] = [
   {
     id: 'S01',
+    chapter: 'C1',
     order: 1,
     casel: ['social-awareness'],
     resident: RESIDENTS.grandma,
@@ -42,6 +46,7 @@ export const STORIES: Story[] = [
   },
   {
     id: 'S02',
+    chapter: 'C1',
     order: 2,
     casel: ['relationship'],
     resident: RESIDENTS.shopkeeper,
@@ -77,6 +82,7 @@ export const STORIES: Story[] = [
   },
   {
     id: 'S03',
+    chapter: 'C1',
     order: 3,
     casel: ['social-awareness', 'relationship'],
     resident: RESIDENTS.student,
@@ -108,6 +114,7 @@ export const STORIES: Story[] = [
   },
   {
     id: 'S04',
+    chapter: 'C1',
     order: 4,
     casel: ['social-awareness', 'decision-making'],
     resident: RESIDENTS.rider,
@@ -140,6 +147,7 @@ export const STORIES: Story[] = [
   },
   {
     id: 'S05',
+    chapter: 'C1',
     order: 5,
     casel: ['self-management', 'relationship'],
     resident: RESIDENTS.examinee,
@@ -178,6 +186,7 @@ export const STORIES: Story[] = [
   },
   {
     id: 'S06',
+    chapter: 'C1',
     order: 6,
     casel: ['decision-making', 'social-awareness'],
     resident: RESIDENTS.wheelchair,
@@ -212,6 +221,7 @@ export const STORIES: Story[] = [
   },
   {
     id: 'S07',
+    chapter: 'C1',
     order: 7,
     casel: ['decision-making'],
     resident: RESIDENTS.parent,
@@ -252,6 +262,7 @@ export const STORIES: Story[] = [
   },
   {
     id: 'S08',
+    chapter: 'C1',
     order: 8,
     casel: ['self-awareness'],
     resident: RESIDENTS.me,
@@ -284,7 +295,18 @@ export const STORIES: Story[] = [
   },
 ];
 
+/** 모든 챕터의 사연 (C1 → C4) */
+export const STORIES: Story[] = [...STORIES_C1, ...STORIES_C2, ...STORIES_C3, ...STORIES_C4];
+
 export const FINAL_STORY_ID = 'S08';
+
+export function chapterStories(chapter: string): Story[] {
+  return STORIES.filter((s) => s.chapter === chapter);
+}
+
+export function finalStoryOf(chapter: string): Story | undefined {
+  return STORIES.find((s) => s.chapter === chapter && s.final);
+}
 
 export function getStory(id: string): Story | undefined {
   return STORIES.find((s) => s.id === id);

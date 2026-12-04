@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Stat } from '../../game/EconomyUI';
+import { Stat } from '../../ui/Stat';
 import { setReducedMotion } from '../../game/gameStore';
 import { useGameState } from '../../game/useGame';
-import { expectedTotal, getWeather } from '../storyEngine';
+import { getChapter } from '../chapters';
+import { chapterCompletedCount, currentChapter, expectedTotal, getWeather } from '../storyEngine';
 import { engineOptions, useTeacherSettings } from '../teacher';
 import { displayEnergy, leaveHeart, openPanel, useHeart } from '../hooks/useHeartStore';
 
@@ -32,23 +33,39 @@ export function HeartHud() {
   }, [fx]);
 
   const total = save ? expectedTotal(save, engineOptions()) : 0;
-  const prevTotal = useRef(total);
+  const chapterId = save ? currentChapter(save) : '';
+  const prevTotal = useRef({ chapterId, total });
   const [storyFx, setStoryFx] = useState(false);
   useEffect(() => {
-    const grew = prevTotal.current > 0 && total > prevTotal.current;
-    prevTotal.current = total;
+    // 같은 챕터 안에서 전체 수가 늘었을 때만 (챕터 이동은 제외)
+    const prev = prevTotal.current;
+    const grew = prev.chapterId === chapterId && prev.total > 0 && total > prev.total;
+    prevTotal.current = { chapterId, total };
     if (!grew) return;
     setStoryFx(true);
     const t = window.setTimeout(() => setStoryFx(false), 2200);
     return () => window.clearTimeout(t);
-  }, [total]);
+  }, [total, chapterId]);
 
   if (!save) return null;
   const weather = getWeather(save);
-  const round = Math.min(save.rounds.length + 1, total);
+  const chapter = getChapter(currentChapter(save));
+  const heard = chapterCompletedCount(save, chapter.id);
+  const round = Math.min(heard + 1, total);
   return (
     <header className="hud hud-heart" aria-label="마음 도시 현황">
       <div className="hud-stats">
+        <button
+          className={`stat chapter-chip theme-${chapter.id}`}
+          onClick={() => openPanel('chapters')}
+          disabled={inRound}
+          aria-label={`챕터 ${chapter.no} ${chapter.title} · 챕터 지도 열기`}
+        >
+          <span aria-hidden="true">{chapter.icon}</span>
+          <b>
+            {chapter.no}. <span className="hide-sm">{chapter.title}</span>
+          </b>
+        </button>
         <div className="stat-wrap">
           <Stat icon="💗" label="마음 에너지" value={String(energy)} />
           {fxVisible && fx && (
@@ -58,7 +75,7 @@ export function HeartHud() {
           )}
         </div>
         <div className="stat-wrap" title="고른 응답에 따라 새로운 이야기가 열리면 전체 수가 늘어나요.">
-          <Stat icon="📖" label="들어 준 이야기" value={`${save.completed.length} / ${total}`} />
+          <Stat icon="📖" label="들어 준 이야기" value={`${heard} / ${total}`} />
           {storyFx && (
             <span className={`energy-fx story-fx ${reduced ? '' : 'animate'}`} role="status">
               새 이야기 +1

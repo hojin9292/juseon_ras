@@ -12,12 +12,34 @@ export const people = {
   stroller: { body: 'stroller', outfit: '#708b52', trim: '#e5c68c', skin: '#d39a76', hair: '#513f39', background: '#d2d9b4' },
   driver: { body: 'driver', outfit: '#486f75', trim: '#e8b96d', skin: '#ca926f', hair: '#483a34', background: '#b5cccb' },
   me: { body: 'me', outfit: '#bb8162', trim: '#e5d1a1', skin: '#ebbc98', hair: '#614537', background: '#e9cfb4', size: .93 },
+  // 챕터 2 · 학교 앞 골목
+  signer: { body: 'student', outfit: '#c6744f', trim: '#f0d7a6', skin: '#e8b48c', hair: '#2f2a28', background: '#f0d0b8', size: .9, extras: ['scarf'] },
+  newparent: { body: 'parent', outfit: '#3f7e78', trim: '#f2c56b', skin: '#b98260', hair: '#231d1c', background: '#cfe2d8' },
+  guard: { body: 'driver', outfit: '#e2a33a', trim: '#f4e3a9', skin: '#dba985', hair: '#c9c4bb', background: '#f2deaa', extras: ['vest'] },
+  quiet: { body: 'examinee', outfit: '#6f8fa8', trim: '#e9d7b4', skin: '#efc19d', hair: '#5a4335', background: '#d3dfe6', size: .92, extras: ['headphones'] },
+  youth: { body: 'student', outfit: '#55606e', trim: '#d9c9a8', skin: '#e4b08a', hair: '#3a2e2a', background: '#d6d9df', size: .93, extras: ['hood'] },
+  nurse: { body: 'neighbor', outfit: '#8fb9b4', trim: '#f4f1e6', skin: '#e3ad88', hair: '#3b2c27', background: '#d6e9e5', extras: ['nohat'] },
+  // 챕터 3 · 바닷가 마을
+  diver: { body: 'elder', outfit: '#2f4858', trim: '#e7b06d', skin: '#c98d68', hair: '#9b968d', background: '#bfd8e0', extras: ['goggles'] },
+  sailor: { body: 'driver', outfit: '#35577a', trim: '#f0f0ea', skin: '#8f5d43', hair: '#1f1a19', background: '#c3d3e6', extras: ['cap'] },
+  innkeeper: { body: 'baker', outfit: '#d77c62', trim: '#f6e1c2', skin: '#dfa47d', hair: '#4d3a31', background: '#f3d2bf' },
+  lifeguard: { body: 'rider', outfit: '#d9483b', trim: '#f4e7c6', skin: '#c88a62', hair: '#3a2c26', background: '#f4cbbf' },
+  traveler: { body: 'neighbor', outfit: '#7d6a9b', trim: '#efe0bc', skin: '#e2ae8a', hair: '#4a3c36', background: '#ddd2e8', extras: ['cane', 'sunglasses'] },
+  fisher: { body: 'driver', outfit: '#3d6f8f', trim: '#f0c879', skin: '#d8a07a', hair: '#2f2622', background: '#c9dde6', extras: ['cap'] },
+  // 챕터 4 · 겨울 시장 골목
+  regular: { body: 'elder', outfit: '#6b5a48', trim: '#d9c3a0', skin: '#e2a982', hair: '#cfcac2', background: '#e3d6c3', extras: ['scarf'] },
+  single: { body: 'examinee', outfit: '#4f5d75', trim: '#e3d3b8', skin: '#e9b892', hair: '#2e2724', background: '#cfd6e2', extras: ['scarf'] },
+  vendor: { body: 'baker', outfit: '#9c4a3b', trim: '#f1d6a8', skin: '#d9a07a', hair: '#7a6d64', background: '#efcfb9', extras: ['scarf'] },
+  cleaner: { body: 'rider', outfit: '#e88a2e', trim: '#f6e8b8', skin: '#cf956f', hair: '#3e322c', background: '#f6d9b4', extras: ['vest'] },
+  dogowner: { body: 'neighbor', outfit: '#8a5d7a', trim: '#f0dcc0', skin: '#e0aa86', hair: '#4a3530', background: '#ead6e0', extras: ['nohat', 'scarf', 'dog'] },
+  cafe: { body: 'neighbor', outfit: '#5e7f68', trim: '#f2e4c6', skin: '#e7b590', hair: '#2b2421', background: '#d8e6d6', extras: ['nohat', 'apron'] },
   neighbor: { body: 'neighbor', outfit: '#7b9660', trim: '#ecd295', skin: '#d19a76', hair: '#584135', background: '#ccd7b2' },
 };
 
 export function residentModel(parent, info) {
   const model = group(parent);
   const { body, outfit, trim, skin, hair } = info;
+  const extras = info.extras ?? [];
   const elder = body === 'elder';
   const pants = { elder: '#67516a', baker: '#9c6545', rider: '#504f59', student: '#445f65' }[body] ?? '#5f6457';
   const boots = body === 'rider' ? '#454b45' : '#80594b';
@@ -109,6 +131,8 @@ export function residentModel(parent, info) {
   } else if (body === 'neighbor') {
     oval(head, hair, -.168, .17, .161, .164, .127, .119).rotation.z = .46;
     oval(head, hair, .224, -.067, -.116, .155, .277, .12).rotation.z = .20;
+  }
+  if (body === 'neighbor' && !extras.includes('nohat')) {
     rod(head, '#cc9d5f', 0, .252, 0, .405, .417, .068, 32);
     oval(head, '#d7ac70', 0, .345, -.009, .273, .16, .252);
     rod(head, '#8e5c4a', 0, .286, -.006, .278, .282, .049, 24);
@@ -172,6 +196,56 @@ export function residentModel(parent, info) {
       const caster = rod(model, '#463f41', x, .087, .38, .072, .072, .05, 12);
       caster.rotation.z = Math.PI / 2;
     }
+  }
+  if (extras.includes('apron')) {
+    soft(model, '#f1e6cf', 0, .62, .21, .34, .4, .05, .03);
+    between(model, '#f1e6cf', [-.13, .78, .22], [-.16, .97, .1], .022);
+    between(model, '#f1e6cf', [.13, .78, .22], [.16, .97, .1], .022);
+  }
+  if (extras.includes('nohat')) oval(head, hair, 0, .2, -.02, .33, .2, .3);
+  if (extras.includes('scarf')) {
+    rod(model, trim === '#f0d7a6' ? '#d9553f' : '#b8473c', 0, .985, .01, .165, .19, .1, 18);
+    soft(model, '#b8473c', .09, .84, .2, .09, .23, .05, .02).rotation.z = -.12;
+  }
+  if (extras.includes('vest')) {
+    for (const y of [.58, .78]) soft(model, '#f6f3d0', 0, y, .205, .5, .045, .03, .012);
+    soft(model, '#c7d63c', 0, .68, .2, .44, .44, .02, .02).scale.z = .5;
+  }
+  if (extras.includes('headphones')) {
+    for (const s of [-1, 1]) oval(head, '#3d4b5c', s * .315, -.01, .02, .085, .12, .1);
+    between(head, '#3d4b5c', [-.3, .12, .02], [0, .37, .0], .028);
+    between(head, '#3d4b5c', [.3, .12, .02], [0, .37, .0], .028);
+  }
+  if (extras.includes('goggles')) {
+    rod(head, '#22343f', 0, .18, 0, .325, .325, .06, 24);
+    for (const s of [-1, 1]) oval(head, '#8ecae6', s * .1, .2, .29, .085, .06, .03);
+  }
+  if (extras.includes('cap')) {
+    oval(head, '#e9e5d8', 0, .27, -.02, .33, .17, .31);
+    soft(head, '#2e4a66', 0, .23, .25, .3, .035, .17, .015);
+  }
+  if (extras.includes('sunglasses')) {
+    for (const s of [-1, 1]) oval(head, '#22201f', s * .115, .016, .3, .085, .06, .02);
+    between(head, '#22201f', [-.04, .02, .31], [.04, .02, .31], .012);
+  }
+  if (extras.includes('hood')) {
+    oval(head, outfit, 0, .05, -.1, .37, .38, .3);
+    rod(model, outfit, 0, .99, -.04, .2, .22, .12, 18);
+  }
+  if (extras.includes('dog')) {
+    const dog = group(model, .52, 0, .34);
+    dog.rotation.y = -.5;
+    oval(dog, '#d9b07a', 0, .2, 0, .16, .12, .24);
+    oval(dog, '#d9b07a', 0, .3, .2, .1, .1, .1);
+    for (const s of [-1, 1]) oval(dog, '#9c6b45', s * .07, .37, .2, .035, .06, .03);
+    oval(dog, '#3a2c27', 0, .3, .3, .025, .02, .02);
+    for (const [lx, lz] of [[-.08, -.13], [.08, -.13], [-.08, .13], [.08, .13]]) rod(dog, '#c99c66', lx, .08, lz, .03, .03, .16, 8);
+    between(dog, '#c99c66', [0, .24, -.22], [0, .34, -.3], .02);
+    between(model, '#b8473c', [.3, .6, .2], [.52, .3, .54], .008);
+  }
+  if (extras.includes('cane')) {
+    between(model, '#f4f2ea', [.33, .62, .2], [.48, .02, .42], .018);
+    between(model, '#cf3b32', [.465, .1, .4], [.48, .02, .42], .02);
   }
   model.scale.setScalar(info.size ?? 1);
   return { model, head, arms, eyelids };

@@ -5,11 +5,38 @@ import { box, soft, oval, rod, between, group, paint, building, tree, shrub, ben
 export const TILE = 2;
 const plane = new T.PlaneGeometry(TILE, TILE).rotateX(-Math.PI / 2);
 const dummy = new T.Object3D();
-const standard = {
-  grass: ['#a3ad78', '#a8b27b', '#9fa975', '#a5af7a'],
-  sand: ['#d8c19b', '#dfc9a5', '#d6c09a'],
-  road: ['#92988f', '#979b92', '#91968d'],
+/** 챕터 계절별 바닥색·나무 종류 */
+export const THEMES = {
+  spring: {
+    grass: ['#a3ad78', '#a8b27b', '#9fa975', '#a5af7a'],
+    sand: ['#d8c19b', '#dfc9a5', '#d6c09a'],
+    road: ['#92988f', '#979b92', '#91968d'],
+    fleck: '#aab083', trees: ['green', 'pink', 'pine', 'yellow'],
+    sky: '#a5ae94', floor: '#a2ad8c', base: '#8d8264',
+  },
+  autumn: {
+    grass: ['#b8a96f', '#bfae73', '#b2a46c', '#bcab71'],
+    sand: ['#d7bc8f', '#ddc396', '#d3b98b'],
+    road: ['#93918a', '#98958d', '#918e87'],
+    fleck: '#c49a5a', trees: ['yellow', 'yellow', 'pink', 'pine'],
+    sky: '#b8ab8c', floor: '#ad9f7f', base: '#8a7559',
+  },
+  summer: {
+    grass: ['#95b06a', '#9ab56e', '#90ab66', '#97b26c'],
+    sand: ['#e8d6aa', '#eddcb2', '#e4d1a3'],
+    road: ['#8f968f', '#949a93', '#8e948c'],
+    fleck: '#a7c27b', trees: ['green', 'pine', 'green', 'green'],
+    sky: '#9fc3c5', floor: '#93ad9a', base: '#86795d',
+  },
+  winter: {
+    grass: ['#e6e9e4', '#eceee9', '#e1e5df', '#e9ebe6'],
+    sand: ['#c9c1b2', '#cfc7b8', '#c5bdae'],
+    road: ['#868b89', '#8b908d', '#848987'],
+    fleck: '#d1d7d2', trees: ['pine', 'pine', 'pine', 'green'],
+    sky: '#c3cbd1', floor: '#cfd6d6', base: '#7f7a72',
+  },
 };
+export const themeOf = (city) => THEMES[city.theme] ?? THEMES.spring;
 
 export function center(tile, city) {
   return [(tile.x + .5 - city.width / 2) * TILE, (tile.y + .5 - city.height / 2) * TILE];
@@ -123,6 +150,7 @@ export function terrain(city) {
   const surfaces = { ground: [], water: [] };
   const grassDetails = [];
   const { width, height, tiles } = city;
+  const palette = themeOf(city);
   const at = (x, y) => x >= 0 && y >= 0 && x < width && y < height ? tiles[y * width + x] : null;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -140,7 +168,7 @@ export function terrain(city) {
         }
         continue;
       }
-      const colors = standard[type] || standard.grass;
+      const colors = palette[type] || palette.grass;
       surfaces.ground.push([wx, wz, colors[Math.floor(rng() * colors.length)]]);
       if (type === 'road') {
         const vertical = neighbors[0] === 'road' || neighbors[0] === 'bridge' || neighbors[2] === 'road' || neighbors[2] === 'bridge';
@@ -181,16 +209,16 @@ export function terrain(city) {
       if (type === 'grass' && isEdge && (x * 7 + y * 3) % 4 === 0) {
         const stepX = x === 0 ? -.83 : x === width - 1 ? .83 : -.65;
         const stepZ = y === 0 ? -.78 : y === height - 1 ? .78 : -.66;
-        tree(scenery, wx + stepX, wz + stepZ, .48 + rng()*.19, ['green','pink','pine','yellow'][Math.floor(rng()*4)], x*23+y);
+        tree(scenery, wx + stepX, wz + stepZ, .48 + rng()*.19, palette.trees[Math.floor(rng()*4)], x*23+y);
       }
     }
   }
-  soft(scenery, '#8d8264', 0, -.412, 0, width*TILE + .07, .55, height*TILE + .07, .14);
+  soft(scenery, palette.base, 0, -.412, 0, width*TILE + .07, .55, height*TILE + .07, .14);
   root.add(tileInstances(surfaces.ground, paint('#ffffff'), .003));
   const water = waterMaterial();
   root.add(tileInstances(surfaces.water, water, -.129));
   root.add(bake(scenery));
-  const flecks = new T.InstancedMesh(plane, paint('#aab083'), grassDetails.length);
+  const flecks = new T.InstancedMesh(plane, paint(palette.fleck), grassDetails.length);
   for (const [index, [x,z,scale]] of grassDetails.entries()) {
     dummy.position.set(x, .007, z);
     dummy.scale.set(scale*1.3, 1, scale*.66);
@@ -372,11 +400,20 @@ export function cityBuilding(parent, buildingData, city, textures, onTextureRead
   const { x, y, type, art } = buildingData;
   const [wx, wz] = center({x,y}, city);
   const root = group(parent, wx, 0, wz);
-  if (type === 'house' || type === 'shop') {
+  if (type === 'school') {
+    const shell = group(root);
+    shell.scale.setScalar(.58);
+    building(shell, 0, -.05, { w: 2.9, h: 2.25, color: '#efd9b7', trim: '#7c5a46', tiles: ROOFS.TILE, sign: buildingData.label ?? '학교' });
+    if ((x+y)%2 === 0) tree(root, .66, .52, .42, themeOf(city).trees[0], x*7+y);
+  } else if (type === 'market') {
+    const stall = group(root, 0, 0, 0);
+    stall.scale.setScalar(.82);
+    market(stall, 0, 0, ['#bc5b45', '#4f8a7e', '#d99a3a'][(x+y)%3], 0);
+  } else if (type === 'house' || type === 'shop') {
     const shell = group(root);
     shell.scale.setScalar(.53);
     building(shell, 0, -.09, type === 'shop'
-      ? { w: 2.68, h: 1.72, color: '#edd1a0', trim: '#75644d', tiles: ROOFS.TILE, awning: '#78a08a', sign: '강변 상점' }
+      ? { w: 2.68, h: 1.72, color: '#edd1a0', trim: '#75644d', tiles: ROOFS.TILE, awning: '#78a08a', sign: buildingData.label ?? '강변 상점' }
       : { w: 2.45, h: 1.54, color: '#e4bc97', trim: '#7b5947', tiles: [ROOFS.FIR, ROOFS.MUSTARD, ROOFS.TILE][(x+y)%3] });
     if ((x+y)%3 !== 1) shrub(root, -.69, .50, .32, true, x*9+y);
   } else if (type === 'apartment') {
@@ -435,7 +472,10 @@ export function riverProps(scene, city) {
   oval(boat, '#ca9b6d', 0, .196, 0, .31, .079, .74);
   oval(boat, '#665448', 0, .22, 0, .25, .053, .64);
   for (const z of [-.38, .04, .38]) soft(boat, '#b98861', 0, .257, z, .48, .059, .13, .025);
+  // 왼쪽 아래 모서리가 물이면(바닷가 지도) 강변 노점은 놓지 않는다
+  const corner = city.tiles[(city.height - 1) * city.width];
   const shore = group(scene, -city.width+1.78, 0, city.height-1.32);
+  shore.visible = corner !== 'river';
   shore.scale.setScalar(.56);
   market(shore, 0, 0, '#bc8262', .15);
   return { boat, shore };

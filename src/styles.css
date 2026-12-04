@@ -444,3 +444,47 @@ body { word-break: keep-all; overflow-wrap: break-word; }
 .goal-bar { display: inline-block; width: 64px; height: 8px; border-radius: 999px; background: #e3dcef; overflow: hidden; }
 .goal-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #f08a24, #c2185b); transition: width 0.4s ease; }
 .goal-chip.done { background: #fff4d6; }
+
+/* ── 챕터 ── */
+.chapter-chip { cursor: pointer; font: inherit; color: inherit; }
+.chapter-chip:hover:not(:disabled) { border-color: var(--primary); }
+.chapter-chip:disabled { opacity: 0.6; cursor: default; }
+.chapter-chip.theme-C1 { background: #fbefee; border-color: #efd5da; }
+.chapter-chip.theme-C2 { background: #fbf1e1; border-color: #ecd8b5; }
+.chapter-chip.theme-C3 { background: #e8f3f4; border-color: #c6e0e2; }
+.chapter-chip.theme-C4 { background: #eef1f6; border-color: #d3dae6; }
+.chapter-map { padding: 14px 20px 18px; display: flex; flex-direction: column; gap: 12px; }
+.chapter-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.chapter-item { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; border: 2px solid var(--line); }
+.chapter-item.here { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(194, 24, 91, 0.12); }
+.chapter-item.locked { opacity: 0.62; }
+.chapter-item.theme-C1 { background: #fbefee; } .chapter-item.theme-C2 { background: #fbf1e1; }
+.chapter-item.theme-C3 { background: #e8f3f4; } .chapter-item.theme-C4 { background: #eef1f6; }
+.chapter-item-icon { font-size: 34px; }
+.chapter-item-copy { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.chapter-item-copy strong { font-size: 19px; }
+.chapter-item-no { font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.chapter-item-summary { font-size: 14px; color: var(--ink-soft); line-height: 1.4; }
+.chapter-item-state { font-size: 13px; font-weight: 700; color: #1b5e20; margin-top: 2px; }
+.chapter-item.locked .chapter-item-state { color: var(--ink-soft); }
+.chapter-intro .chapter-intro-banner { display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 14px; padding: 12px; font-size: 18px; }
+.chapter-intro-banner span { font-size: 40px; }
+.chapter-intro.theme-C1 .chapter-intro-banner { background: linear-gradient(120deg, #fbe3e6, #f6f0dc); }
+.chapter-intro.theme-C2 .chapter-intro-banner { background: linear-gradient(120deg, #f8e2bf, #f2d2a8); }
+.chapter-intro.theme-C3 .chapter-intro-banner { background: linear-gradient(120deg, #cfe9ee, #f3e6c4); }
+.chapter-intro.theme-C4 .chapter-intro-banner { background: linear-gradient(120deg, #e5ebf3, #ffffff); }
+.tut-bubble p + p { margin-top: 6px; }
+.chapter-topics { list-style: none; margin: 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.chapter-topics li { background: var(--secondary); color: var(--secondary-ink); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
+.chapter-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.chapter-tab { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+.chapter-tab[aria-selected='true'] { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
+.toggle-group { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 10px; margin: 0 0 10px; }
+.toggle-group legend { font-weight: 700; padding: 0 6px; }
+.toggle-group legend small { font-weight: 400; color: var(--ink-soft); }
+.ending-stats small { display: block; font-size: 16px; color: var(--ink-soft); margin-top: 4px; }
+.ending-journey { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; font-size: 14px; }
+.ending-journey li { background: #fff4d6; border-radius: 999px; padding: 4px 10px; }
+.ending-journey li + li::before { content: '→ '; color: var(--ink-soft); }
+@media (max-width: 720px) { .chapter-list { grid-template-columns: 1fr; } }
+.chapter-intro .tut-bubble { font-size: 18px; line-height: 1.5; }

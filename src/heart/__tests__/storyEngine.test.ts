@@ -41,8 +41,9 @@ function playThrough(choose: (storyId: string) => string, opts = {}): { order: s
 }
 
 describe('스토리 엔진', () => {
-  it('사연 데이터: 8개, 각 응답 3개', () => {
-    expect(STORIES).toHaveLength(8);
+  it('사연 데이터: 챕터 1은 8개, 전체 29개, 각 응답 3개', () => {
+    expect(STORIES.filter((s) => s.chapter === 'C1')).toHaveLength(8);
+    expect(STORIES).toHaveLength(29);
     STORIES.forEach((s) => {
       expect(s.responses).toHaveLength(3);
       expect(s.text).toHaveLength(3);

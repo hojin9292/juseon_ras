@@ -40,6 +40,9 @@ export interface StoryResponse {
 
 export interface Story {
   id: string;
+  /** 챕터 id (C1~C4) */
+  chapter: string;
+  /** 챕터 안에서의 순서 */
   order: number;
   casel: Casel[];
   resident: Resident;
@@ -49,7 +52,7 @@ export interface Story {
   responses: StoryResponse[]; // 정확히 3개
   reflectionPrompt: string; // ⑤ 성찰 질문
   locked?: boolean; // true면 unlock 전까지 등장 안 함
-  final?: boolean; // 항상 마지막 순서 (S08)
+  final?: boolean; // 챕터의 마지막 사연 (나를 위한 공간)
 }
 
 export interface RoundDesign {
@@ -90,11 +93,19 @@ export interface HeartSave {
   tutorialSeen?: boolean;
   /** 엔딩을 본 적 있는지 */
   endingSeen?: boolean;
+  /** 지금 진행 중인 챕터 (없으면 C1) */
+  chapter?: string;
+  /** 챕터별 마음 에너지 (현재 챕터 값은 energy에 있다) */
+  energyByChapter?: Record<string, number>;
+  /** 소개 카드를 본 챕터 */
+  chapterIntroSeen?: string[];
 }
 
 export interface EngineOptions {
+  /** 진행할 챕터 (없으면 save.chapter → C1) */
+  chapter?: string;
   /** 교사 모드에서 켠 사연 id (없으면 전부) */
   enabled?: string[];
-  /** 마지막 사연(S08) 전까지 진행할 최대 사연 수 (기본 7) */
+  /** 챕터 마지막 사연 전까지 진행할 최대 사연 수 (기본 7) */
   maxStories?: number;
 }

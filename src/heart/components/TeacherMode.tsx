@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { gameStore } from '../../game/gameStore';
 import { clearAllPlayers, exportAllPlayers, listPlayers, storageUsage } from '../save';
+import { CHAPTERS } from '../chapters';
 import { STORIES } from '../stories';
 import { PRESETS, hashPin, isPinValid, saveTeacherSettings, useTeacherSettings, type Preset } from '../teacher';
 
@@ -104,10 +105,35 @@ function Panel() {
       </section>
 
       <section>
+        <h2>챕터 열기 방식</h2>
+        <div className="row-gap wrap">
+          <button
+            className={`btn ${settings.chapterMode === 'sequential' ? 'btn-primary' : 'btn-secondary'}`}
+            aria-pressed={settings.chapterMode === 'sequential'}
+            onClick={() => saveTeacherSettings({ chapterMode: 'sequential' })}
+          >
+            순서대로
+            <small className="block">앞 챕터를 마쳐야 다음 챕터가 열려요</small>
+          </button>
+          <button
+            className={`btn ${settings.chapterMode === 'open' ? 'btn-primary' : 'btn-secondary'}`}
+            aria-pressed={settings.chapterMode === 'open'}
+            onClick={() => saveTeacherSettings({ chapterMode: 'open' })}
+          >
+            모두 열기
+            <small className="block">오늘 수업할 챕터로 바로 이동할 수 있어요</small>
+          </button>
+        </div>
+      </section>
+
+      <section>
         <h2>사연 ON/OFF</h2>
-        <p className="hint">S02·S05는 학생의 선택(트레이드오프)으로 열려요. 꺼 두면 열리지 않아요. 마지막 사연(나)은 항상 켜져 있어요.</p>
+        <p className="hint">‘선택으로 열림’ 사연은 학생의 트레이드오프 선택으로 열려요. 꺼 두면 열리지 않아요. 챕터 마지막 사연(나)은 항상 켜져 있어요.</p>
+        {CHAPTERS.map((c) => (
+        <fieldset key={c.id} className="toggle-group">
+        <legend>{c.icon} 챕터 {c.no} · {c.title} <small>({c.topics.join(' · ')})</small></legend>
         <div className="toggle-list">
-          {toggles.map((s) => {
+          {toggles.filter((s) => s.chapter === c.id).map((s) => {
             const on = settings.enabled.includes(s.id);
             return (
               <label key={s.id} className="toggle">
@@ -122,14 +148,16 @@ function Panel() {
                   }
                 />
                 <span>
-                  {s.id} · {s.resident.title} {s.locked ? '(선택으로 열림)' : ''}
+                  {s.resident.title} {s.locked ? '(선택으로 열림)' : ''}
                 </span>
               </label>
             );
           })}
         </div>
+        </fieldset>
+        ))}
         <label className="field inline">
-          <span>마지막 사연 전까지 최대 사연 수</span>
+          <span>챕터마다 마지막 사연 전까지 최대 사연 수</span>
           <select
             value={Math.min(settings.maxStories, 8)}
             onChange={(e) => saveTeacherSettings({ preset: 'custom', maxStories: Number(e.target.value) })}

@@ -1,13 +1,15 @@
+import { CHAPTER_BRIEFS } from './designBriefsChapters';
+
 type Reading = { claim: string; verify: string };
 type Tradeoff = { gain: string; cost: string };
-interface Brief {
+export interface Brief {
   conflict: string;
   readings: [Reading, Reading, Reading];
   options: Record<'r1' | 'r2' | 'r3', Tradeoff>;
   review: string;
 }
 
-export const BRIEFS: Record<string, Brief> = {
+const C1_BRIEFS: Record<string, Brief> = {
   S01: {
     conflict: '하수 처리 기능을 유지하면서 악취 노출과 주민 고립을 줄일 방법을 찾습니다.',
     readings: [
@@ -121,3 +123,6 @@ export const BRIEFS: Record<string, Brief> = {
     review: '이 공간에서 어떤 행동이 쉬워지나요? 다른 사람의 접근을 허용할 부분과 지킬 경계를 각각 정해 보세요.',
   },
 };
+
+/** 모든 챕터의 사연별 분석·설계 자료 */
+export const BRIEFS: Record<string, Brief> = { ...C1_BRIEFS, ...CHAPTER_BRIEFS };

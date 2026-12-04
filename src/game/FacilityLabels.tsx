@@ -1,4 +1,4 @@
-import { buildingName, ECO_BUILDINGS, FACILITIES } from './buildings';
+import { buildingName, FACILITIES } from './buildings';
 import type { OverlayItem } from './CityCanvas';
 import type { Building } from './types';
 
@@ -35,19 +35,12 @@ export function facilityOverlays(buildings: Building[], selectedId: string | nul
 
 export function FacilityInfo({ building, onClose }: { building: Building; onClose: () => void }) {
   const info = FACILITIES[building.type];
-  const economy = ECO_BUILDINGS[building.type];
   return (
     <aside className="facility-info" aria-label="선택한 건물" aria-live="polite">
       <div><strong>{building.label ?? buildingName(building.type)}</strong>
         <button type="button" className="btn btn-ghost" onClick={onClose} aria-label="건물 정보 닫기">×</button>
       </div>
       {info && <><p className="facility-feature">{info.feature}</p><p>{info.function}</p></>}
-      {economy && (
-        <ul aria-label="월간 도시 영향">
-          {[['수입', economy.income], ['전력', economy.power], ['수도', economy.water], ['자연', economy.nature]].map(([label, number]) =>
-            number !== 0 && <li key={label}>{label} {Number(number) > 0 ? '+' : ''}{number}</li>)}
-        </ul>
-      )}
     </aside>
   );
 }

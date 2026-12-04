@@ -3,10 +3,16 @@ import { focusCamera, gameStore, setEndingCamera, showToast } from '../../game/g
 import { createStore, useStore } from '../../game/store';
 import type { Building, Tile } from '../../game/types';
 import type { StudioDraft } from '../artStudio';
-import { loadHeart, loadHeartCity, persistHeart } from '../save';
+import { lsKeys, lsRemove } from '../../game/storage';
+import { loadHeart, loadHeartCity, persistHeart, saveKey } from '../save';
 import { getStory } from '../stories';
 import {
+  START_ENERGY,
+  cityKeyFor,
   completeRound,
+  currentChapter,
+  isChapterOpen,
+  switchChapter,
   findResponse,
   getNextStory,
   newHeartSave,
@@ -15,7 +21,7 @@ import {
   storyTile,
   supplementRound,
 } from '../storyEngine';
-import { engineOptions } from '../teacher';
+import { chapterMode, engineOptions } from '../teacher';
 import type { Emotion, HeartSave, Reaction, RoundDesign, RoundLog } from '../types';
 
 export type Step = 'story' | 'emotion' | 'response' | 'placing' | 'design' | 'reflect' | 'done';
@@ -38,7 +44,7 @@ export interface RoundDraft {
   studioDraft?: StudioDraft;
 }
 
-export type Panel = null | 'diary' | 'gallery' | 'tutorial' | 'ending';
+export type Panel = null | 'diary' | 'gallery' | 'tutorial' | 'ending' | 'chapters' | 'chapter-intro';
 
 export interface HeartState {
   save: HeartSave | null;
@@ -69,22 +75,60 @@ const patchRound = (p: Partial<RoundDraft>) =>
   heartStore.set((s) => (s.round ? { round: { ...s.round, ...p } } : {}));
 
 // ---------------- 진입 / 종료 ----------------
+/** 튜토리얼 → 챕터 소개 → 지도 순서로 첫 패널을 정한다 */
+function firstPanel(save: HeartSave): Panel {
+  if (!save.tutorialSeen) return 'tutorial';
+  return (save.chapterIntroSeen ?? []).includes(currentChapter(save)) ? null : 'chapter-intro';
+}
+
 export function enterHeart(code: string, fresh: boolean): boolean {
   const existing = loadHeart(code);
-  const save = fresh || !existing ? newHeartSave(code) : existing;
-  const city = fresh || !existing ? createCity('heart') : loadHeartCity(save);
-  if (fresh || !existing) persistHeart(save, city);
-  gameStore.set({ mode: 'heart', city, running: false, tool: null, placing: null, screen: 'game', toast: null });
+  const isNew = fresh || !existing;
+  if (isNew) for (const k of lsKeys(`${saveKey(code)}:`)) lsRemove(k); // 다른 챕터 도시까지 초기화
+  const save = isNew ? newHeartSave(code) : existing!;
+  const city = isNew ? createCity(currentChapter(save)) : loadHeartCity(save);
+  if (isNew) persistHeart(save, city);
+  gameStore.set({ mode: 'heart', city, tool: null, placing: null, screen: 'game', toast: null });
   setEndingCamera(false);
   heartStore.set({
     save,
     round: null,
-    panel: save.tutorialSeen ? null : 'tutorial',
+    panel: firstPanel(save),
     previewUnlockId: null,
     energyFx: null,
   });
   refreshGuide();
   return true;
+}
+
+/** 다른 챕터로 이동: 지금 도시를 저장하고 그 챕터의 도시를 불러온다 */
+export function goChapter(chapter: string): boolean {
+  const { save, round } = heartStore.get();
+  const city = gameStore.get().city;
+  if (!save || !city || round) return false;
+  if (!isChapterOpen(save, chapter, chapterMode())) return false;
+  persistHeart(save, city);
+  const next = switchChapter(save, chapter);
+  const nextCity = loadHeartCity(next, chapter);
+  persistHeart(next, nextCity);
+  gameStore.set({ city: nextCity, placing: null, toast: null });
+  setEndingCamera(false);
+  focusCamera(null);
+  heartStore.set({ save: next, panel: firstPanel(next), previewUnlockId: null, energyFx: null });
+  refreshGuide();
+  return true;
+}
+
+export function finishChapterIntro() {
+  const { save } = heartStore.get();
+  const city = gameStore.get().city;
+  if (!save || !city) return;
+  const seen = new Set(save.chapterIntroSeen ?? []);
+  seen.add(currentChapter(save));
+  const next = { ...save, chapterIntroSeen: [...seen] };
+  persistHeart(next, city);
+  heartStore.set({ save: next, panel: null });
+  refreshGuide();
 }
 
 export function leaveHeart() {
@@ -99,7 +143,7 @@ export function finishTutorial() {
   if (!save || !city) return;
   const next = { ...save, tutorialSeen: true };
   persistHeart(next, city);
-  heartStore.set({ save: next, panel: null });
+  heartStore.set({ save: next, panel: firstPanel(next) });
 }
 
 export function currentStory() {
@@ -112,7 +156,7 @@ export function refreshGuide() {
   const { save } = heartStore.get();
   if (!save) return;
   if (!story) {
-    gameStore.set({ guide: '모든 이야기를 들어 주었어요. 마음 일기장과 갤러리를 둘러보세요.' });
+    gameStore.set({ guide: '이 챕터의 이야기를 모두 들었어요. 📚 챕터 지도에서 다음 동네로 떠나 볼까요?' });
     return;
   }
   const minCost = Math.min(...story.responses.map((r) => r.cost));
@@ -122,7 +166,7 @@ export function refreshGuide() {
   }
   gameStore.set({
     guide: story.final
-      ? '마지막 과제는 나를 위한 공간입니다. 지도에서 증언을 열 수 있습니다.'
+      ? '챕터의 마지막 과제는 나를 위한 공간이에요. 지도에서 이야기를 열어 보세요.'
       : `${story.resident.title}의 증언이 지도에 표시되어 있습니다.`,
   });
 }
@@ -329,15 +373,27 @@ export function openPanel(panel: Panel) {
   }
 }
 
-export function restartPlayer() {
+/** 지금 챕터만 처음부터 다시 (다른 챕터 기록은 그대로) */
+export function restartChapter() {
   const { save } = heartStore.get();
   if (!save) return;
-  enterHeart(save.playerCode, true);
-  const s = heartStore.get().save!;
-  const city = gameStore.get().city!;
-  const next = { ...s, tutorialSeen: true };
+  const chapter = currentChapter(save);
+  const inChapter = (id: string) => getStory(id)?.chapter === chapter;
+  const next: HeartSave = {
+    ...save,
+    energy: START_ENERGY,
+    rounds: save.rounds.filter((r) => !inChapter(r.storyId)),
+    completed: save.completed.filter((id) => !inChapter(id)),
+    unlocked: save.unlocked.filter((id) => !inChapter(id)),
+  };
+  lsRemove(cityKeyFor(save.playerCode, chapter));
+  const city = createCity(chapter);
   persistHeart(next, city);
-  heartStore.set({ save: next, panel: null });
+  gameStore.set({ city, placing: null });
+  setEndingCamera(false);
+  focusCamera(null);
+  heartStore.set({ save: next, round: null, panel: null, previewUnlockId: null });
+  refreshGuide();
 }
 
 /** 현재 표시용 에너지 (배치 후 비용이 미리 차감된 값) */

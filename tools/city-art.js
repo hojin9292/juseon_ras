@@ -73,7 +73,7 @@ for (const type of ['factory', 'power', 'water', 'sewage']) {
 }
 portrait.dispose();
 
-const city = createCity('heart');
+const city = createCity('C1');
 const expanded = [
   [12,2,'apartment'], [14,1,'house'], [16,2,'shop'], [17,3,'park'], [19,1,'apartment'], [22,2,'house'],
   [12,3,'house'], [15,5,'green'], [17,5,'play'], [20,5,'park'], [22,5,'house'],

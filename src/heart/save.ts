@@ -3,14 +3,16 @@ import { isValidCity } from '../game/gameStore';
 import { lsGet, lsKeys, lsRemove, lsSet, readJson } from '../game/storage';
 import type { CityState } from '../game/types';
 import { EMOTIONS } from './emotions';
+import { CHAPTERS } from './chapters';
 import { getStory } from './stories';
-import { cityKeyFor } from './storyEngine';
+import { cityKeyFor, currentChapter } from './storyEngine';
 import type { HeartSave } from './types';
 
 /**
  * 저장 규칙 (서버 전송 없음 · localStorage 전용)
  * - 학생 진행:   heartcity:v1:{playerCode}
- * - 학생 도시:   heartcity:v1:{playerCode}:city  (기존 도시 세이브 구조 재사용)
+ * - 학생 도시:   heartcity:v1:{playerCode}:city        (챕터 1, 구버전과 같은 키)
+ *               heartcity:v1:{playerCode}:city:{C2~C4} (챕터 2~4)
  * - 학생 목록:   heartcity-index:v1
  */
 export const SAVE_PREFIX = 'heartcity:v1:';
@@ -63,6 +65,8 @@ export function validateHeartSave(o: unknown): string | null {
   if (typeof s.playerCode !== 'string' || validateCode(s.playerCode)) return '기록 안의 별명이 올바르지 않아요.';
   if (typeof s.energy !== 'number' || !Number.isFinite(s.energy) || s.energy < 0) return '마음 에너지 값이 올바르지 않아요.';
   if (!Array.isArray(s.rounds) || !Array.isArray(s.unlocked) || !Array.isArray(s.completed)) return '기록의 일부가 빠져 있어요.';
+  if (s.chapter !== undefined && !CHAPTERS.some((c) => c.id === s.chapter)) return '알 수 없는 챕터 기록이 들어 있어요.';
+  if (s.energyByChapter !== undefined && (typeof s.energyByChapter !== 'object' || Object.values(s.energyByChapter).some((v) => typeof v !== 'number' || v < 0))) return '챕터별 마음 에너지 값이 올바르지 않아요.';
   const emotionKeys = EMOTIONS.map((e) => e.key as string);
   for (const r of s.rounds) {
     if (!r || typeof r !== 'object') return '라운드 기록이 손상되었어요.';
@@ -83,10 +87,27 @@ export function loadHeart(code: string): HeartSave | null {
   return s && validateHeartSave(s) === null ? s : null;
 }
 
-export function loadHeartCity(save: HeartSave): CityState {
-  const c = readJson<CityState>(save.cityStateRef || cityKeyFor(save.playerCode));
-  if (isValidCity(c)) return { ...c, mode: 'heart' };
-  return createCity('heart');
+/** 저장된 챕터 도시를 읽는다. 없으면 그 챕터의 기본 도시 */
+export function loadHeartCity(save: HeartSave, chapter: string = currentChapter(save)): CityState {
+  const c = readJson<CityState>(cityKeyFor(save.playerCode, chapter));
+  return normalizeCity(c, chapter) ?? createCity(chapter);
+}
+
+/** 구버전 도시(챕터·테마 정보 없음)를 현재 형식으로 맞춘다 */
+function normalizeCity(c: unknown, chapter: string): CityState | null {
+  if (!isValidCity(c)) return null;
+  const base = createCity(chapter);
+  return { ...c, mode: 'heart', chapter, theme: c.theme ?? base.theme };
+}
+
+/** 이 학생의 모든 챕터 도시 (저장된 것만) */
+export function loadAllCities(code: string): Record<string, CityState> {
+  const out: Record<string, CityState> = {};
+  for (const ch of CHAPTERS) {
+    const c = normalizeCity(readJson<CityState>(cityKeyFor(code, ch.id)), ch.id);
+    if (c) out[ch.id] = c;
+  }
+  return out;
 }
 
 export interface PersistResult {
@@ -97,8 +118,9 @@ export interface PersistResult {
 
 /** 라운드 완료 시마다 호출: 진행·도시를 함께 저장 */
 export function persistHeart(save: HeartSave, city: CityState): PersistResult {
-  const a = lsSet(saveKey(save.playerCode), JSON.stringify(save));
-  const b = lsSet(save.cityStateRef || cityKeyFor(save.playerCode), JSON.stringify({ ...city, mode: 'heart' }));
+  const chapter = city.chapter ?? currentChapter(save);
+  const a = lsSet(saveKey(save.playerCode), JSON.stringify({ ...save, cityStateRef: cityKeyFor(save.playerCode, currentChapter(save)) }));
+  const b = lsSet(cityKeyFor(save.playerCode, chapter), JSON.stringify({ ...city, mode: 'heart', chapter }));
   touchIndex(save.playerCode);
   const bytes = storageUsage();
   return { ok: a && b, bytes, warn: bytes > WARN_BYTES };
@@ -113,7 +135,8 @@ export function storageUsage(): number {
 
 export function deletePlayer(code: string) {
   lsRemove(saveKey(code));
-  lsRemove(cityKeyFor(code));
+  // 별명에는 ':'를 쓸 수 없으므로 다른 학생의 키와 섞이지 않는다
+  for (const k of lsKeys(`${saveKey(code)}:`)) lsRemove(k);
   const list = listPlayers().filter((p) => p.code !== code);
   lsSet(INDEX_KEY, JSON.stringify(list));
 }
@@ -129,11 +152,16 @@ export interface HeartBundle {
   version: 1;
   exportedAt: number;
   heart: HeartSave;
+  /** 현재 챕터 도시 (구버전 호환) */
   city: CityState;
+  /** 챕터별 도시 전체 */
+  cities?: Record<string, CityState>;
 }
 
 export function makeBundle(save: HeartSave, city: CityState): HeartBundle {
-  return { format: 'maeum-city', version: 1, exportedAt: Date.now(), heart: save, city };
+  const chapter = city.chapter ?? currentChapter(save);
+  const cities = { ...loadAllCities(save.playerCode), [chapter]: { ...city, chapter } };
+  return { format: 'maeum-city', version: 1, exportedAt: Date.now(), heart: save, city, cities };
 }
 
 export function downloadText(filename: string, text: string, type = 'application/json') {
@@ -175,11 +203,24 @@ export function parseBundle(text: string): ParseResult {
   const err = validateHeartSave(b.heart);
   if (err) return { ok: false, error: err };
   if (!isValidCity(b.city)) return { ok: false, error: '도시 기록이 손상되었어요.' };
-  return { ok: true, bundle: { ...b, heart: { ...b.heart, cityStateRef: cityKeyFor(b.heart.playerCode) } } };
+  if (b.cities !== undefined) {
+    if (!b.cities || typeof b.cities !== 'object') return { ok: false, error: '도시 기록이 손상되었어요.' };
+    for (const [id, c] of Object.entries(b.cities)) {
+      if (!CHAPTERS.some((ch) => ch.id === id) || !isValidCity(c)) return { ok: false, error: '챕터 도시 기록이 손상되었어요.' };
+    }
+  }
+  return { ok: true, bundle: { ...b, heart: { ...b.heart, cityStateRef: cityKeyFor(b.heart.playerCode, currentChapter(b.heart)) } } };
 }
 
 export function importBundle(b: HeartBundle): PersistResult {
-  return persistHeart(b.heart, b.city);
+  // 기존 도시를 먼저 지워 다른 기록의 챕터 도시가 섞이지 않게 한다
+  for (const k of lsKeys(`${saveKey(b.heart.playerCode)}:`)) lsRemove(k);
+  const chapter = currentChapter(b.heart);
+  for (const [id, c] of Object.entries(b.cities ?? {})) {
+    if (id !== chapter) lsSet(cityKeyFor(b.heart.playerCode, id), JSON.stringify({ ...c, mode: 'heart', chapter: id }));
+  }
+  const current = b.cities?.[chapter] ?? b.city;
+  return persistHeart(b.heart, { ...current, chapter });
 }
 
 /** 교사용: 이 기기의 모든 학생 기록 묶음 */

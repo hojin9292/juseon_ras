@@ -1,3 +1,4 @@
+import { getChapter } from './chapters';
 import { residentTitle } from './residents';
 import { getStory } from './stories';
 import { findResponse } from './storyEngine';
@@ -10,16 +11,18 @@ export interface Artwork {
   responseLabel: string;
 }
 
-export function artworks(save: HeartSave): Artwork[] {
-  return save.rounds.map((r, index) => {
+/** 작품 목록. chapter를 주면 그 챕터의 작품만 */
+export function artworks(save: HeartSave, chapter?: string): Artwork[] {
+  return save.rounds.flatMap((r, index) => {
     const story = getStory(r.storyId);
+    if (chapter && story?.chapter !== chapter) return [];
     const resp = story ? findResponse(story, r.responseId) : undefined;
-    return {
+    return [{
       round: r,
       index,
       residentTitle: story?.final ? '나의 마음 공간' : residentTitle(story?.resident.id ?? ''),
       responseLabel: resp?.label ?? '',
-    };
+    }];
   });
 }
 
@@ -47,7 +50,7 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): st
 }
 
 /** 작품들을 한 장의 PNG(A4 가로 비율 1754×1240)로 합친다 */
-export async function buildGalleryPng(save: HeartSave): Promise<string> {
+export async function buildGalleryPng(save: HeartSave, chapter?: string): Promise<string> {
   const W = 1754;
   const H = 1240;
   const c = document.createElement('canvas');
@@ -59,13 +62,14 @@ export async function buildGalleryPng(save: HeartSave): Promise<string> {
   ctx.fillStyle = '#3D2C4E';
   ctx.font = 'bold 56px "Noto Sans KR", sans-serif';
   ctx.textAlign = 'left';
+  const works = artworks(save, chapter);
+  const ch = chapter ? getChapter(chapter) : null;
   ctx.fillText(`💗 마음 도시 갤러리 · ${save.playerCode}`, 70, 110);
   ctx.font = '28px "Noto Sans KR", sans-serif';
   ctx.fillStyle = '#6D597A';
-  ctx.fillText(`들어 준 이야기 ${save.completed.length}개 · 만든 마음 공간 ${save.rounds.length}곳`, 72, 160);
+  ctx.fillText(`${ch ? `챕터 ${ch.no} · ${ch.title} · ` : ''}만든 마음 공간 ${works.length}곳`, 72, 160);
 
-  const works = artworks(save);
-  const cols = 4;
+  const cols = works.length > 12 ? 6 : 4;
   const rowsN = Math.max(1, Math.ceil(works.length / cols));
   const gap = 30;
   const cellW = (W - 140 - gap * (cols - 1)) / cols;
@@ -97,12 +101,12 @@ export async function buildGalleryPng(save: HeartSave): Promise<string> {
       });
     }
     ctx.fillStyle = '#3D2C4E';
-    ctx.font = 'bold 24px "Noto Sans KR", sans-serif';
-    ctx.fillText(w.residentTitle, x + 15, y + artH + 30);
-    ctx.font = '20px "Noto Sans KR", sans-serif';
+    ctx.font = `bold ${cols > 4 ? 19 : 24}px "Noto Sans KR", sans-serif`;
+    ctx.fillText(wrapText(ctx, w.residentTitle, cellW - 30)[0] ?? '', x + 15, y + artH + 30);
+    ctx.font = `${cols > 4 ? 16 : 20}px "Noto Sans KR", sans-serif`;
     ctx.fillStyle = '#555555';
     ctx.fillText(w.responseLabel, x + 15, y + artH + 60);
-    if (w.round.design.reason) {
+    if (w.round.design.reason && cellH > 260) {
       ctx.fillStyle = '#6D597A';
       wrapText(ctx, `🎨 ${w.round.design.reason}`, cellW - 30)
         .slice(0, 2)
@@ -112,11 +116,11 @@ export async function buildGalleryPng(save: HeartSave): Promise<string> {
   return c.toDataURL('image/png');
 }
 
-export async function downloadGalleryPng(save: HeartSave) {
-  const url = await buildGalleryPng(save);
+export async function downloadGalleryPng(save: HeartSave, chapter?: string) {
+  const url = await buildGalleryPng(save, chapter);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `마음도시_갤러리_${save.playerCode}.png`;
+  a.download = chapter ? `마음도시_갤러리_${save.playerCode}_챕터${getChapter(chapter).no}.png` : `마음도시_갤러리_${save.playerCode}.png`;
   document.body.appendChild(a);
   a.click();
   a.remove();

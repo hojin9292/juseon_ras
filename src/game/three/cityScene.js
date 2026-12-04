@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { TILE, bake, center, cityBuilding, disposeBaked, riverProps, terrain } from './cityAssets.js';
+import { TILE, bake, center, cityBuilding, disposeBaked, riverProps, terrain, themeOf } from './cityAssets.js';
 import { paint } from './models.js';
 import { idle, people, residentModel } from './residents.js';
 
@@ -43,7 +43,8 @@ export function makeCityScene(canvas, onContextLost) {
   const scene = new T.Scene();
   scene.background = new T.Color('#a5ae94');
   setCityLights(scene);
-  const floor = new T.Mesh(floorGeometry, paint('#a2ad8c'));
+  // 챕터마다 바닥색이 바뀌므로 공유 재질(paint) 대신 전용 재질을 쓴다
+  const floor = new T.Mesh(floorGeometry, new T.MeshStandardMaterial({ color: '#a2ad8c', roughness: .83 }));
   floor.position.y = -.70;
   floor.receiveShadow = true;
   scene.add(floor);
@@ -95,6 +96,9 @@ export function makeCityScene(canvas, onContextLost) {
     }
     terrainModel = terrain(city);
     scene.add(terrainModel.root);
+    const theme = themeOf(city);
+    scene.background = new T.Color(theme.sky);
+    floor.material.color.set(theme.floor);
     scenery = riverProps(scene, city);
     fill = new T.InstancedMesh(tileOverlay, new T.MeshBasicMaterial({
       color: '#ffd68d', opacity: .43, transparent: true, depthWrite: false, side: T.DoubleSide,

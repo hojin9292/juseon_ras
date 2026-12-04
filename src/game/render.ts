@@ -1,4 +1,4 @@
-import { ECO_BUILDINGS, HEART_LOOKS } from './buildings';
+import { BASE_BUILDINGS, HEART_LOOKS } from './buildings';
 import type { Building, CityState, Tile } from './types';
 
 export const T = 48; // 타일 한 칸의 월드 픽셀 크기
@@ -24,6 +24,13 @@ const TILE_COLORS: Record<string, string> = {
   bridge: '#B08968',
 };
 
+/** 2D 지도의 챕터 계절 색 (풀밭·모래만 바뀐다) */
+const THEME_TILES: Record<string, Partial<Record<string, string>>> = {
+  autumn: { grass: '#C9B676', sand: '#E2C595' },
+  summer: { grass: '#9CCB6E', sand: '#F0DDAE', river: '#3F9BD6' },
+  winter: { grass: '#E9EDEA', sand: '#CFC8BA' },
+};
+
 export interface DrawOptions {
   time: number;
   allowed: Set<string> | null;
@@ -39,7 +46,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, city: CityState, o: Draw
       const t = city.tiles[y * city.width + x];
       const px = x * T;
       const py = y * T;
-      ctx.fillStyle = TILE_COLORS[t];
+      ctx.fillStyle = THEME_TILES[city.theme ?? '']?.[t] ?? TILE_COLORS[t];
       ctx.fillRect(px, py, T, T);
       if (t === 'grass' && (x + y) % 2 === 0) {
         ctx.fillStyle = 'rgba(255,255,255,0.06)';
@@ -139,9 +146,9 @@ function drawTextureOn(
 function drawBuilding(ctx: CanvasRenderingContext2D, bd: Building, o: DrawOptions) {
   const px = bd.x * T;
   const py = bd.y * T;
-  const eco = ECO_BUILDINGS[bd.type];
+  const eco = BASE_BUILDINGS[bd.type];
   if (eco) {
-    drawEco(ctx, bd, px, py);
+    drawBase(ctx, bd, px, py);
   } else if (HEART_LOOKS[bd.type]) {
     drawHeart(ctx, bd, px, py, o);
   }
@@ -153,8 +160,8 @@ function drawBuilding(ctx: CanvasRenderingContext2D, bd: Building, o: DrawOption
   }
 }
 
-function drawEco(ctx: CanvasRenderingContext2D, bd: Building, px: number, py: number) {
-  const def = ECO_BUILDINGS[bd.type];
+function drawBase(ctx: CanvasRenderingContext2D, bd: Building, px: number, py: number) {
+  const def = BASE_BUILDINGS[bd.type];
   if (bd.type === 'dark-alley') {
     ctx.fillStyle = 'rgba(30,30,50,0.55)';
     ctx.fillRect(px, py, T, T);

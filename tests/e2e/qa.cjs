@@ -24,6 +24,7 @@ async function startNew(page, code) {
   await page.getByRole('button', { name: /새로 시작/ }).click();
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: '다음 →' }).click();
   await page.getByRole('button', { name: /시작하기/ }).click();
+  await page.getByRole('button', { name: /동네 둘러보기/ }).click(); // 챕터 1 소개
 }
 async function playUntilResponse(page) {
   await page.locator('button.story-marker').click({ force: true });
@@ -158,16 +159,31 @@ const noScroll = (page) => page.evaluate(() => { const m = document.querySelecto
     ok('3 에너지 0', allDisabled && notice.includes('평가를 보완') && g0.includes('에너지가 부족') && e1 === 5, `응답 전부 비활성=${allDisabled}, 안내 OK, 보완 후 에너지 ${e1}, 남은 보완 버튼 ${btnLeft}개(라운드당 1회)`);
     await page.getByRole('button', { name: '닫기', exact: true }).click();
 
-    // ---- 7. heart → economy
-    await page.getByRole('button', { name: /메뉴/ }).click();
-    await page.getByRole('button', { name: /도시 경영/ }).click();
-    const t0 = await page.locator('.hud').innerText();
-    await page.waitForTimeout(4500);
-    const t1 = await page.locator('.hud').innerText();
-    const hasCoin = t0.includes('🪙') && t0.includes('⚡');
-    const ecoHeart = await page.evaluate(() => { const c = localStorage.getItem('seoulcity:v3:economy'); return c ? JSON.parse(c).buildings.filter((b) => b.heart).length : 0; });
-    ok('7 heart → economy', hasCoin && t0 !== t1 && ecoHeart === 0, `경제 HUD 표시, 시간 흐름 "${t0.match(/\d+년 \d+월/)}"→"${t1.match(/\d+년 \d+월/)}", 경제 도시의 마음 건물 ${ecoHeart}개(도시 분리)`);
-    await page.screenshot({ path: `${OUT}/qa7-economy.png` });
+    // ---- 7. 챕터: 순서대로 잠김 → 모두 열기에서 이동, 챕터별 도시·에너지 분리
+    await page.locator('.chapter-chip').click();
+    const lockedC2 = await page.locator('.chapter-item').nth(1).getByRole('button').isDisabled();
+    await page.getByRole('button', { name: '닫기', exact: true }).click();
+    await page.evaluate(() => { const k = 'heartcity-admin:v1'; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.chapterMode = 'open'; localStorage.setItem(k, JSON.stringify(s)); });
+    await page.reload();
+    await page.getByRole('button', { name: /마음 도시/ }).click();
+    await page.getByRole('button', { name: /^qa1/ }).click();
+    await page.locator('.chapter-chip').click();
+    await page.locator('.chapter-item').nth(1).getByRole('button').click();
+    await page.getByRole('button', { name: /동네 둘러보기/ }).click();
+    const hudC2 = (await page.locator('.hud').innerText()).replace(/\s+/g, ' ');
+    const markerC2 = await page.locator('button.story-marker').getAttribute('aria-label');
+    const cities = await page.evaluate(() => ({
+      c1: JSON.parse(localStorage.getItem('heartcity:v1:qa1:city')).buildings.filter((b) => b.heart).length,
+      c2: JSON.parse(localStorage.getItem('heartcity:v1:qa1:city:C2')).buildings.filter((b) => b.heart).length,
+      theme: JSON.parse(localStorage.getItem('heartcity:v1:qa1:city:C2')).theme,
+    }));
+    await page.screenshot({ path: `${OUT}/qa7-chapter2.png` });
+    await page.locator('.chapter-chip').click();
+    await page.locator('.chapter-item').nth(0).getByRole('button').click();
+    const hudBack = (await page.locator('.hud').innerText()).replace(/\s+/g, ' ');
+    ok('7 챕터 잠김·이동·분리', lockedC2 && hudC2.includes('학교 앞 골목') && hudC2.includes('30') && markerC2.includes('수어') && cities.c1 >= 2 && cities.c2 === 0 && cities.theme === 'autumn' && hudBack.includes('강변 마을') && hudBack.includes(`💗 마음 에너지 ${e1}`),
+      `순서대로 모드 C2 잠김=${lockedC2}, C2 HUD "${hudC2.slice(0, 30)}", 첫 주민 "${markerC2}", 마음 건물 C1 ${cities.c1}개 / C2 ${cities.c2}개, C2 테마 ${cities.theme}, 복귀 후 에너지 유지`);
+    await page.evaluate(() => { const k = 'heartcity-admin:v1'; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.chapterMode = 'sequential'; localStorage.setItem(k, JSON.stringify(s)); });
     ok('9 콘솔 에러·경고 0', page._errors.length === 0, `${page._errors.length}건 ${page._errors.slice(0, 2).join(' | ')}`);
     ok('10 외부 전송 0', page._ext.length === 0, `${page._ext.length}건`);
   }
@@ -241,7 +257,7 @@ const noScroll = (page) => page.evaluate(() => { const m = document.querySelecto
     const hud30 = await page.locator('.hud').innerText();
     ok('heart 모드 시간 정지(30초)', hud0 === hud30 && !hud0.includes('⏸'), '30초 전후 HUD 동일, 재생/배속 버튼 없음');
     const order = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 6; i++) {
       const m = page.locator('button.story-marker');
       if (!(await m.count())) break;
       order.push((await m.getAttribute('aria-label')).replace('의 이야기 듣기', ''));
@@ -249,7 +265,7 @@ const noScroll = (page) => page.evaluate(() => { const m = document.querySelecto
       await finishRound(page, 0);
       if (order[order.length - 1].includes('나')) break;
     }
-    ok('교사 4사연 제한 → S08이 5번째', order.length === 5 && order[4].includes('나'), order.join(' → '));
+    ok('교사 45분(챕터당 3사연) → 마지막 사연이 4번째', order.length === 4 && order[3].includes('나'), order.join(' → '));
   }
 
   await browser.close();

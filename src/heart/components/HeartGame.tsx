@@ -8,7 +8,7 @@ import type { SceneCharacter } from '../../game/three/cityScene.js';
 import { RESIDENTS, THANKS } from '../residents';
 import { ResidentPortrait } from './ResidentPortrait';
 import { STORIES, getStory } from '../stories';
-import { getNextStory, storyTile } from '../storyEngine';
+import { currentChapter, getNextStory, storyTile } from '../storyEngine';
 import { engineOptions, useTeacherSettings } from '../teacher';
 import type { HeartSave, Reaction } from '../types';
 import {
@@ -20,6 +20,7 @@ import {
   reactionsFinished,
   useHeart,
 } from '../hooks/useHeartStore';
+import { ChapterIntro, ChapterMap } from './ChapterMap';
 import { Diary } from './Diary';
 import { EndingCard } from './Ending';
 import { Gallery } from './Gallery';
@@ -28,9 +29,10 @@ import { MOOD_ICON, MOOD_LABEL } from './steps/ReflectStep';
 import { RoundModal } from './RoundModal';
 import { Tutorial } from './Tutorial';
 
-/** 주민이 서 있는 타일: 그 주민이 주인공인 사연 위치 */
+/** 주민이 서 있는 타일: 지금 챕터에서 그 주민이 주인공인 사연 위치 */
 function residentTile(residentId: string, save: HeartSave): Tile | null {
-  const story = STORIES.find((s) => s.resident.id === residentId);
+  const chapter = currentChapter(save);
+  const story = STORIES.find((s) => s.chapter === chapter && s.resident.id === residentId);
   return story ? storyTile(story, save) : null;
 }
 
@@ -83,10 +85,14 @@ export function HeartGame() {
 
   // 엔딩 연출
   const ending = panel === 'ending';
-  const met = useMemo(
-    () => (save ? save.completed.map((id) => getStory(id)?.resident.id).filter((x): x is string => !!x) : []),
-    [save],
-  );
+  const met = useMemo(() => {
+    if (!save) return [];
+    const chapter = currentChapter(save);
+    return save.completed
+      .map((id) => getStory(id))
+      .filter((s) => s?.chapter === chapter)
+      .map((s) => s!.resident.id);
+  }, [save]);
   const shownThanks = useSequence(ending, met.length, 1200, reduced);
   const [endingCardOpen, setEndingCardOpen] = useState(false);
   useEffect(() => {
@@ -106,9 +112,10 @@ export function HeartGame() {
   const overlays: OverlayItem[] = [];
   const characters = new Map<string, SceneCharacter>();
   // 이미 만난 주민들 (작은 아바타)
+  const chapterId = currentChapter(save);
   save.completed.forEach((id) => {
     const s = getStory(id);
-    if (!s || s.final) return;
+    if (!s || s.final || s.chapter !== chapterId) return;
     characters.set(s.resident.avatar, { id: s.resident.avatar, tile: storyTile(s, save) });
     overlays.push({
       id: `met-${id}`,
@@ -203,7 +210,7 @@ export function HeartGame() {
   };
 
   return (
-    <div className="game heart-mode">
+    <div className={`game heart-mode theme-${chapterId}`}>
       <HeartHud />
       <main className="map-area">
         <CityCanvas overlays={overlays} characters={[...characters.values()]} onTileClick={onTileClick} highlightId={round?.placed?.buildingId ?? null} />
@@ -234,6 +241,8 @@ export function HeartGame() {
       {panel === 'tutorial' && <Tutorial />}
       {panel === 'diary' && <Diary />}
       {panel === 'gallery' && <Gallery />}
+      {panel === 'chapters' && <ChapterMap />}
+      {panel === 'chapter-intro' && <ChapterIntro />}
       {ending && endingCardOpen && <EndingCard />}
     </div>
   );

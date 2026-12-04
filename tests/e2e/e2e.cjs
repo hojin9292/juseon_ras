@@ -26,6 +26,7 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
   // 튜토리얼 3컷
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: '다음 →' }).click();
   await page.getByRole('button', { name: /시작하기/ }).click();
+  await page.getByRole('button', { name: /동네 둘러보기/ }).click(); // 챕터 1 소개
   log('HUD 시작:', await hud());
   await page.screenshot({ path: `${OUT}/01-heart-start.png` });
 
@@ -125,7 +126,7 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.ending').getByRole('button', { name: /갤러리 이미지로 저장/ }).click()]);
   await dl.saveAs(`${OUT}/gallery.png`);
   log('갤러리 PNG:', dl.suggestedFilename());
-  await page.getByRole('button', { name: /도시 둘러보기/ }).click();
+  await page.locator('.ending').getByRole('button', { name: /동네 둘러보기/ }).click();
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${OUT}/09-city-final.png` });
   // 일기장
