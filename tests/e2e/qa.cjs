@@ -8,8 +8,12 @@ require('fs').mkdirSync(OUT, { recursive: true });
 const results = [];
 const ok = (n, pass, ev) => { results.push({ n, pass, ev }); console.log(`${pass ? '✅' : '❌'} ${n} — ${ev}`); };
 
+let lastCtx = null;
 async function newPage(browser, vp = { width: 1366, height: 650 }) {
+  // 이전 시나리오 페이지를 닫아 WebGL 렌더링이 겹쳐 느려지지 않게
+  if (lastCtx) await lastCtx.close().catch(() => {});
   const ctx = await browser.newContext({ viewport: vp, acceptDownloads: true, hasTouch: true });
+  lastCtx = ctx;
   const page = await ctx.newPage();
   page._errors = []; page._ext = [];
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) page._errors.push(m.text()); });
