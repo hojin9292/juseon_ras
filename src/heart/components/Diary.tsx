@@ -12,6 +12,7 @@ import { openPanel, supplement, useHeart } from '../hooks/useHeartStore';
 import { ArtThumb } from './ArtThumb';
 import { ChapterTabs, inFilter, type ChapterFilter } from './ChapterTabs';
 import { currentChapter } from '../storyEngine';
+import { SaveError } from './SaveError';
 
 function IntensityBar({ n }: { n: number }) {
   return (
@@ -128,6 +129,7 @@ export function Diary() {
                     <button className="btn btn-ghost small" onClick={() => setEditing(null)}>
                       취소
                     </button>
+                    <SaveError />
                   </div>
                 )}
               </article>

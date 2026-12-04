@@ -1,16 +1,14 @@
 import { allowedTiles, createCity, nearestAllowedTile, newId } from '../../game/city';
 import { focusCamera, gameStore, setEndingCamera, showToast } from '../../game/gameStore';
 import { createStore, useStore } from '../../game/store';
-import type { Building, Tile } from '../../game/types';
+import type { Building, CityState, Tile } from '../../game/types';
 import type { StudioDraft } from '../artStudio';
-import { lsKeys, lsRemove } from '../../game/storage';
-import { loadHeart, loadHeartCity, persistHeart, saveKey } from '../save';
+import { exportPlayer, loadHeart, loadHeartCity, persistFreshHeart, persistHeart } from '../save';
 import type { BlueprintId } from '../projects';
 import { getStory } from '../stories';
 import {
   START_ENERGY,
   chapterCompletedCount,
-  cityKeyFor,
   completeRound,
   currentChapter,
   isChapterOpen,
@@ -44,6 +42,7 @@ export interface RoundDraft {
   /** 모달 최소화 여부 (반응 말풍선을 보는 동안) */
   minimized: boolean;
   studioDraft?: StudioDraft;
+  reflectionDraft?: string;
 }
 
 export interface ProjectDraft {
@@ -70,6 +69,7 @@ export interface HeartState {
   /** 반응 후 새로 열린 사연(미리보기 마커) */
   previewUnlockId: string | null;
   saveWarn: boolean;
+  storageError: boolean;
 }
 
 export const heartStore = createStore<HeartState>({
@@ -82,6 +82,7 @@ export const heartStore = createStore<HeartState>({
   energyFx: null,
   previewUnlockId: null,
   saveWarn: false,
+  storageError: false,
 });
 
 export function useHeart<U>(sel: (s: HeartState) => U): U {
@@ -90,6 +91,12 @@ export function useHeart<U>(sel: (s: HeartState) => U): U {
 
 const patchRound = (p: Partial<RoundDraft>) =>
   heartStore.set((s) => (s.round ? { round: { ...s.round, ...p } } : {}));
+
+function saveProgress(save: HeartSave, city: CityState, ...otherCities: CityState[]) {
+  const result = persistHeart(save, city, ...otherCities);
+  heartStore.set({ storageError: !result.ok, saveWarn: result.warn });
+  return result;
+}
 
 // ---------------- 진입 / 종료 ----------------
 /** 튜토리얼 → 챕터 소개 → 지도 순서로 첫 패널을 정한다 */
@@ -100,11 +107,10 @@ function firstPanel(save: HeartSave): Panel {
 
 export function enterHeart(code: string, fresh: boolean): boolean {
   const existing = loadHeart(code);
-  const isNew = fresh || !existing;
-  if (isNew) for (const k of lsKeys(`${saveKey(code)}:`)) lsRemove(k); // 다른 챕터 도시까지 초기화
-  const save = isNew ? newHeartSave(code) : existing!;
-  const city = isNew ? createCity(currentChapter(save)) : loadHeartCity(save);
-  if (isNew) persistHeart(save, city);
+  const save = fresh ? newHeartSave(code) : existing;
+  if (!save) return false;
+  const city = fresh ? createCity(currentChapter(save)) : loadHeartCity(save);
+  if (fresh && !persistFreshHeart(save, city).ok) return false;
   gameStore.set({ mode: 'heart', city, tool: null, placing: null, screen: 'game', toast: null });
   setEndingCamera(false);
   heartStore.set({
@@ -115,6 +121,9 @@ export function enterHeart(code: string, fresh: boolean): boolean {
     projectFocus: null,
     previewUnlockId: null,
     energyFx: null,
+    savedAt: 0,
+    saveWarn: false,
+    storageError: false,
   });
   refreshGuide();
   return true;
@@ -126,10 +135,9 @@ export function goChapter(chapter: string): boolean {
   const city = gameStore.get().city;
   if (!save || !city || round || projectDraft) return false;
   if (!isChapterOpen(save, chapter, chapterMode())) return false;
-  persistHeart(save, city);
   const next = switchChapter(save, chapter);
   const nextCity = loadHeartCity(next, chapter);
-  persistHeart(next, nextCity);
+  if (!saveProgress(next, city, nextCity).ok) return false;
   gameStore.set({ city: nextCity, placing: null, toast: null });
   setEndingCamera(false);
   focusCamera(null);
@@ -145,9 +153,10 @@ export function finishChapterIntro() {
   const seen = new Set(save.chapterIntroSeen ?? []);
   seen.add(currentChapter(save));
   const next = { ...save, chapterIntroSeen: [...seen] };
-  persistHeart(next, city);
+  if (!saveProgress(next, city).ok) return false;
   heartStore.set({ save: next, panel: null });
   refreshGuide();
+  return true;
 }
 
 export function leaveHeart() {
@@ -161,7 +170,7 @@ export function finishTutorial() {
   const city = gameStore.get().city;
   if (!save || !city) return;
   const next = { ...save, tutorialSeen: true };
-  persistHeart(next, city);
+  if (!saveProgress(next, city).ok) return;
   heartStore.set({ save: next, panel: firstPanel(next) });
 }
 
@@ -217,6 +226,11 @@ export function closeRound() {
 
 export function goStep(step: Step) {
   patchRound({ step });
+}
+
+export function revisitDesign(reflectionDraft: string) {
+  patchRound({ reflectionDraft, step: 'design' });
+  heartStore.set({ storageError: false });
 }
 
 export function setStudioDraft(studioDraft: StudioDraft) {
@@ -332,10 +346,10 @@ export function reactionsFinished() {
 }
 
 let fxSeq = 0;
-export function submitReflection(text: string): boolean {
+export function submitReflection(text: string, exportOnly = false): boolean {
   const { round, save } = heartStore.get();
   const city = gameStore.get().city;
-  if (!round || !save || !city || !round.placed || !round.emotion || round.evidenceIdx === undefined) return false;
+  if (!round?.reactionsDone || round.step !== 'reflect' || !save || !city || !round.placed || !round.emotion || round.evidenceIdx === undefined) return false;
   if ([...text.trim()].length < 30) return false;
   const story = getStory(round.storyId)!;
   const log: RoundLog = {
@@ -352,19 +366,22 @@ export function submitReflection(text: string): boolean {
     createdAt: Date.now(),
   };
   const next = completeRound(save, log, story);
-  const res = persistHeart(next, city);
+  if (exportOnly) {
+    exportPlayer(next, city);
+    return true;
+  }
+  const res = saveProgress(next, city);
+  if (!res.ok) return false;
   fxSeq += 1;
   heartStore.set({
     save: next,
     round: null,
     previewUnlockId: null,
-    savedAt: res.ok ? Date.now() : 0,
+    savedAt: Date.now(),
     energyFx: { id: fxSeq, amount: reflectionBonus(text) },
-    saveWarn: res.warn,
     panel: story.final ? 'ending' : null,
   });
-  if (!res.ok) showToast('⚠️ 저장 공간이 부족해 저장하지 못했어요. 선생님께 알려 주세요.');
-  else if (res.warn) showToast('⚠️ 저장 공간이 거의 찼어요(4MB). 기록 파일로 저장해 두세요.');
+  if (res.warn) showToast('⚠️ 저장 공간이 거의 찼어요(4MB). 기록 파일로 저장해 두세요.');
   focusCamera(null);
   if (!story.final) refreshGuide();
   else gameStore.set({ guide: null });
@@ -377,7 +394,7 @@ export function supplement(roundIdx: number, text: string): boolean {
   if (!save || !city) return false;
   const next = supplementRound(save, roundIdx, text);
   if (next === save) return false;
-  persistHeart(next, city);
+  if (!saveProgress(next, city).ok) return false;
   fxSeq += 1;
   heartStore.set({ save: next, savedAt: Date.now(), energyFx: { id: fxSeq, amount: 5 } });
   refreshGuide();
@@ -387,7 +404,7 @@ export function supplement(roundIdx: number, text: string): boolean {
 export function openPanel(panel: Panel) {
   const { round, projectDraft } = heartStore.get();
   if (projectDraft || (round && panel !== null)) return;
-  heartStore.set({ panel });
+  heartStore.set({ panel, storageError: false });
   if (panel === null) {
     setEndingCamera(false);
     refreshGuide();
@@ -407,9 +424,8 @@ export function restartChapter() {
     completed: save.completed.filter((id) => !inChapter(id)),
     unlocked: save.unlocked.filter((id) => !inChapter(id)),
   };
-  lsRemove(cityKeyFor(save.playerCode, chapter));
   const city = createCity(chapter);
-  persistHeart(next, city);
+  if (!saveProgress(next, city).ok) return;
   gameStore.set({ city, placing: null });
   setEndingCamera(false);
   focusCamera(null);

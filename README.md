@@ -43,7 +43,9 @@
 - 이 기기 학생 기록 일괄 내보내기(json), 기기 기록 초기화(2단계 확인)
 - 기기를 바꾸는 학생은 📔 일기장의 **내 기록 파일로 저장** → 다른 기기 시작 화면의 **기록 불러오기**
 
-**접근성**: 모든 버튼 44px 이상·키보드 이동, 사연 🔊 읽어 주기(지원 브라우저), 반응은 색 + 😊😐😟 아이콘, ✨/🐢 버튼으로 움직임 줄이기, 배치 단계의 "⌨️ 가까운 빈 자리에 놓기".
+**접근성**: 키보드로 배치할 때 지도에 초점을 두면 가까운 후보지에서 시작합니다. 방향키로 이동하고 Enter로 선택하거나 **가까운 빈자리에 놓기**를 쓸 수 있습니다. 읽어 주기(지원 브라우저), 반응 아이콘, 움직임 줄이기도 지원합니다.
+
+평가 제출 중 기기 저장에 실패하면 입력한 성찰과 그림을 화면에 유지합니다. 공간을 확보해 다시 제출하거나 **이 기록을 파일로 저장**을 선택해 진행을 백업할 수 있습니다.
 
 ## 개발
 
@@ -66,7 +68,7 @@ npm run build
 - 스택: React 18 + TypeScript + Vite, Three.js 3D 지도와 Canvas 2D 대체 지도
 - 마음 도시 코드는 `src/heart/`, 도시 빌더 공통은 `src/game/`
 - 설계·분석: [`docs/heart-mode/00-analysis.md`](docs/heart-mode/00-analysis.md), QA 결과: [`docs/heart-mode/qa-report.md`](docs/heart-mode/qa-report.md)
-- E2E(Playwright): `npx vite preview --port 4173` 실행 후 `node tests/e2e/e2e.cjs`, `node tests/e2e/qa.cjs`, `node tests/e2e/chapters.cjs`, `node tests/e2e/projects.cjs`
+- E2E(Playwright): `npx vite preview --port 4173` 실행 후 `node tests/e2e/e2e.cjs`, `node tests/e2e/qa.cjs`, `node tests/e2e/chapters.cjs`, `node tests/e2e/projects.cjs`, `node tests/e2e/save.cjs`
 
 ## 배포
 

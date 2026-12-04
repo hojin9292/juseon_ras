@@ -125,10 +125,11 @@ export function getNextStory(save: HeartSave, opts: EngineOptions = {}): Story |
   const maxStories = opts.maxStories ?? DEFAULT_MAX_STORIES;
   const chapter = chapterFor(save, opts);
   const final = finalStoryOf(chapter);
+  if (final && save.completed.includes(final.id)) return null;
   const nonFinalDone = nonFinalDoneIn(save, chapter);
   const candidates = availableStories(save, opts);
   if (candidates.length === 0 || nonFinalDone >= maxStories) {
-    return final && !save.completed.includes(final.id) ? final : null;
+    return final ?? null;
   }
   for (let i = save.unlocked.length - 1; i >= 0; i--) {
     const c = candidates.find((s) => s.id === save.unlocked[i]);
@@ -140,9 +141,11 @@ export function getNextStory(save: HeartSave, opts: EngineOptions = {}): Story |
 /** 이번 챕터에서 예상되는 전체 사연 수 (HUD "들어 준 이야기 n / m") */
 export function expectedTotal(save: HeartSave, opts: EngineOptions = {}): number {
   const maxStories = opts.maxStories ?? DEFAULT_MAX_STORIES;
-  const nonFinalDone = nonFinalDoneIn(save, chapterFor(save, opts));
+  const chapter = chapterFor(save, opts);
+  if (isChapterDone(save, chapter)) return chapterCompletedCount(save, chapter);
+  const nonFinalDone = nonFinalDoneIn(save, chapter);
   const remaining = availableStories(save, opts).length;
-  return Math.min(nonFinalDone + remaining, maxStories) + 1;
+  return nonFinalDone + Math.max(0, Math.min(remaining, maxStories - nonFinalDone)) + 1;
 }
 
 /** 이번 챕터에서 들어 준 이야기 수 */

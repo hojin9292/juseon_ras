@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { buildingName } from './buildings';
 import { FacilityInfo, facilityOverlays } from './FacilityLabels';
-import { allowedTiles, buildingAt, tileAt } from './city';
+import { allowedTiles, buildingAt, nearestAllowedTile, tileAt } from './city';
 import { showToast } from './gameStore';
 import { gameStore, useGameState } from './useGame';
 import { drawCity, T, THEME_BACKDROP } from './render';
@@ -50,6 +50,11 @@ const terrainLabels: Record<TileKind, string> = {
 };
 
 const defaultView: SceneView = { zoom: 1, angle: 0 };
+
+function boundedCenter(target: number, length: number, visibleLength: number) {
+  const margin = Math.min(length, visibleLength) / 2;
+  return Math.max(margin, Math.min(length - margin, target));
+}
 
 function downloadCityPhoto(canvas: HTMLCanvasElement, chapter: string) {
   canvas.toBlob((blob) => {
@@ -111,6 +116,12 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
   }, [placing, city]);
   const allowedRef = useRef(allowed);
   allowedRef.current = allowed;
+
+  useEffect(() => {
+    cursorRef.current = null;
+    cursorFocusRef.current = false;
+    setKeyboardTile(null);
+  }, [placing]);
 
   useEffect(() => {
     let disposed = false;
@@ -180,25 +191,24 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
       const W = c.width * T;
       const H = c.height * T;
       const fit = Math.min(cw / W, ch / H) * 0.97;
-      let target: Cam = { cx: W / 2, cy: H / 2, zoom: fit, angle: 0 };
+      const zoom = fit * viewRef.current.zoom;
+      let target: Cam = { cx: W / 2, cy: H / 2, zoom, angle: 0 };
       if (s.camera.ending) {
         const k = s.reducedMotion ? 0 : t / 1000;
         target = {
           cx: W / 2 + Math.cos(k * 0.25) * 40,
           cy: H / 2 + Math.sin(k * 0.25) * 20,
-          zoom: fit * 0.92,
+          zoom: zoom * 0.92,
           angle: Math.sin(k * 0.2) * 0.07,
         };
       } else if (s.camera.focus) {
-        const z = Math.min(fit * 1.8, 2.2);
+        const z = Math.min(zoom * 1.8, 3);
         const fx = (s.camera.focus.x + 0.5) * T;
         const fy = (s.camera.focus.y + 0.5) * T;
         // 화면 밖으로 넘어가지 않게 중심 제한
-        const halfW = cw / 2 / z;
-        const halfH = ch / 2 / z;
         target = {
-          cx: Math.max(halfW, Math.min(W - halfW, fx)),
-          cy: Math.max(halfH, Math.min(H - halfH, fy)),
+          cx: boundedCenter(fx, W, cw / z),
+          cy: boundedCenter(fy, H, ch / z),
           zoom: z,
           angle: 0,
         };
@@ -280,6 +290,12 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
     setKeyboardTile(tile);
   };
 
+  const keyboardStart = () => {
+    const { city, placing } = gameStore.get();
+    if (city && placing) return nearestAllowedTile(city, placing.center, placing.radius) ?? placing.center;
+    return { x: 0, y: 0 };
+  };
+
   const activateTile = (tile: Tile) => {
     const { city, tool, placing } = gameStore.get();
     if (keyboardNavigation && city && !tool && !placing) inspect(buildingAt(city, tile.x, tile.y)?.id ?? null);
@@ -288,8 +304,8 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
 
   const onMapKeyDown = (event: KeyboardEvent<HTMLCanvasElement>) => {
     const c = gameStore.get().city;
-    if (!c || event.altKey || event.ctrlKey || event.metaKey) return;
-    const tile = cursorRef.current ?? { x: 0, y: 0 };
+    if (!c || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+    const tile = cursorRef.current ?? keyboardStart();
     const offset = arrowOffsets[event.key];
     if (offset) {
       event.preventDefault();
@@ -330,11 +346,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
         tabIndex={keyboardNavigation ? 0 : undefined}
         aria-describedby={keyboardNavigation ? keyboardHelpId : undefined}
         onKeyDown={keyboardNavigation ? onMapKeyDown : undefined}
-        onFocus={keyboardNavigation ? (event) => {
-          if (event.currentTarget.matches(':focus-visible')) {
-            showCursor(cursorRef.current ?? { x: 0, y: 0 });
-          }
-        } : undefined}
+        onFocus={keyboardNavigation ? () => showCursor(cursorRef.current ?? keyboardStart()) : undefined}
         onBlur={keyboardNavigation ? () => {
           cursorFocusRef.current = false;
           setKeyboardTile(null);
@@ -357,7 +369,10 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
           <p className={keyboardTile ? 'map-keyboard-hint' : 'sr-only'} role="status">
             {keyboardTile && (
               <>
-                <b>{keyboardTile.y + 1}행 {keyboardTile.x + 1}열 · {tileLabel}</b>
+                <b>
+                  {keyboardTile.y + 1}행 {keyboardTile.x + 1}열 · {tileLabel}
+                  {allowed && (allowed.has(`${keyboardTile.x},${keyboardTile.y}`) ? ' · 설치 가능' : ' · 후보지 아님')}
+                </b>
                 <span aria-hidden="true">방향키 이동 · Enter 적용</span>
               </>
             )}
@@ -370,11 +385,11 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
           <>
             <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, angle: viewRef.current.angle - Math.PI / 9 }; }} aria-label="왼쪽으로 회전">↶</button>
             <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, angle: viewRef.current.angle + Math.PI / 9 }; }} aria-label="오른쪽으로 회전">↷</button>
-            <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.min(2.3, viewRef.current.zoom * 1.2) }; }} aria-label="지도 확대">+</button>
-            <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.max(.7, viewRef.current.zoom / 1.2) }; }} aria-label="지도 축소">−</button>
-            <button type="button" onClick={() => { viewRef.current = defaultView; }} aria-label="지도 시점 초기화">⌂</button>
           </>
         )}
+        <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.min(2.3, viewRef.current.zoom * 1.2) }; }} aria-label="지도 확대">+</button>
+        <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.max(.7, viewRef.current.zoom / 1.2) }; }} aria-label="지도 축소">−</button>
+        <button type="button" onClick={() => { viewRef.current = defaultView; }} aria-label="지도 시점 초기화">⌂</button>
         <button type="button" className="facility-toggle" aria-pressed={showFacilities} onClick={() => setShowFacilities(!showFacilities)}>시설 이름</button>
         <button type="button" title="도시 사진 저장" aria-label="도시 사진 저장" disabled={!!placing}
           onClick={() => { pendingPhoto.current = true; }}>📷</button>

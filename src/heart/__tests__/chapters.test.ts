@@ -47,6 +47,17 @@ function playChapter(save: HeartSave, pick: (id: string) => string = () => 'r1')
 }
 
 describe('챕터 데이터', () => {
+  it('교사 설정이 바뀌어도 끝낸 이야기는 다시 열리지 않고 진행 수는 정확하다', () => {
+    const opening = chapterStories('C1').filter((story) => !story.locked && !story.final).slice(0, 4);
+    const save = { ...newHeartSave('별명'), completed: opening.map((story) => story.id) };
+    expect(getNextStory(save, { maxStories: 3 })?.final).toBe(true);
+    expect(expectedTotal(save, { maxStories: 3 })).toBe(5);
+
+    const finished = { ...save, completed: [...save.completed, finalStoryOf('C1')!.id] };
+    expect(getNextStory(finished, { maxStories: 7 })).toBeNull();
+    expect(expectedTotal(finished, { maxStories: 7 })).toBe(5);
+  });
+
   it('챕터 4개, 각 챕터에 마지막 사연 1개와 잠긴 사연 1개', () => {
     expect(CHAPTERS.map((c) => c.id)).toEqual(['C1', 'C2', 'C3', 'C4']);
     for (const c of CHAPTERS) {

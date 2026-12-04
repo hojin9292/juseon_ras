@@ -8,6 +8,7 @@ import { chapterCompletedCount, currentChapter, isChapterDone, isChapterOpen } f
 import { chapterStories } from '../stories';
 import { useTeacherSettings } from '../teacher';
 import { finishChapterIntro, goChapter, openPanel, useHeart } from '../hooks/useHeartStore';
+import { SaveError } from './SaveError';
 
 /** 📚 챕터 지도: 네 동네의 진행 상태와 이동 */
 export function ChapterMap() {
@@ -19,6 +20,7 @@ export function ChapterMap() {
   return (
     <Modal title="📚 챕터 지도" size="lg" onClose={() => openPanel(null)}>
       <div className="chapter-map">
+        <SaveError />
         <p className="hint">동네마다 다른 이웃과 이야기가 기다리고 있어요. 챕터를 바꿔도 기록은 그대로 남아요.</p>
         <ol className="chapter-list">
           {CHAPTERS.map((c) => {
@@ -83,8 +85,9 @@ export function ChapterIntro() {
             <li key={t}># {t}</li>
           ))}
         </ul>
+        <SaveError />
         <div className="step-foot">
-          <button className="btn btn-ghost" onClick={() => { finishChapterIntro(); openPanel('chapters'); }}>📚 챕터 지도</button>
+          <button className="btn btn-ghost" onClick={() => { if (finishChapterIntro()) openPanel('chapters'); }}>📚 챕터 지도</button>
           <button className="btn btn-primary" data-autofocus onClick={() => finishChapterIntro()}>
             동네 둘러보기 →
           </button>

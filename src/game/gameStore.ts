@@ -57,19 +57,6 @@ export function setReducedMotion(v: boolean) {
   lsSet(PREFS_KEY, JSON.stringify({ reducedMotion: v }));
 }
 
-export function isValidCity(c: unknown): c is CityState {
-  if (!c || typeof c !== 'object') return false;
-  const o = c as Partial<CityState>;
-  return (
-    o.version === 3 &&
-    typeof o.width === 'number' &&
-    typeof o.height === 'number' &&
-    Array.isArray(o.tiles) &&
-    o.tiles.length === o.width * o.height &&
-    Array.isArray(o.buildings)
-  );
-}
-
 let toastSeq = 0;
 export function showToast(text: string) {
   toastSeq += 1;

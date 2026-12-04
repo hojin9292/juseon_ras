@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HojinMessage } from '../../game/Guide';
 import { Modal } from '../../ui/Modal';
 import { finishTutorial } from '../hooks/useHeartStore';
+import { SaveError } from './SaveError';
 
 const CUTS = [
   { pose: 'welcome', title: '네 동네, 여러 이웃', text: '지도에서 이웃을 눌러 이야기를 들어 보세요. 증언에서 근거를 고르고, 어떤 자료를 더 확인하면 좋을지 살펴봐요.' },
@@ -20,6 +21,7 @@ export function Tutorial() {
           <strong>{CUTS[i].title}</strong>
           <p>{CUTS[i].text}</p>
         </HojinMessage>
+        <SaveError />
         <div className="step-foot">
           <span className="hint">
             {i + 1} / {CUTS.length}

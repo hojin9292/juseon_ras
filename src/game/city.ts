@@ -1,4 +1,5 @@
 import { MAP_H, MAP_W, mapLayout } from './maps';
+import { isRecord } from './storage';
 import type { Building, CityState, TileKind } from './types';
 
 export { MAP_H, MAP_W } from './maps';
@@ -22,6 +23,39 @@ export function createCity(chapter = 'C1'): CityState {
     chapter,
     theme: layout.theme,
   };
+}
+
+const terrain = new Set<TileKind>(['grass', 'sand', 'river', 'road', 'bridge']);
+
+export function isImageDataUrl(value: unknown): value is string {
+  return typeof value === 'string' && /^data:image\/[a-z0-9.+-]+;base64,/i.test(value);
+}
+
+export function isValidCity(city: unknown): city is CityState {
+  if (!isRecord(city)) return false;
+  const { version, width, height, tiles, buildings, theme } = city;
+  if (version !== 3 || typeof width !== 'number' || typeof height !== 'number'
+      || !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1
+      || !Array.isArray(tiles) || tiles.length !== width * height || !tiles.every((kind) => terrain.has(kind))
+      || !Array.isArray(buildings)) return false;
+  if (theme !== undefined && !['spring', 'summer', 'autumn', 'winter'].some((season) => theme === season)) return false;
+
+  const seen = new Set<string>();
+  return buildings.every((building) => {
+    if (!isRecord(building)) return false;
+    const { id, type, x, y, art, project, label } = building;
+    if (typeof id !== 'string' || !id || seen.has(id) || typeof type !== 'string'
+        || typeof x !== 'number' || !Number.isInteger(x) || x < 0 || x >= width
+        || typeof y !== 'number' || !Number.isInteger(y) || y < 0 || y >= height
+        || (label !== undefined && typeof label !== 'string')) return false;
+    seen.add(id);
+    if (art !== undefined && (!isRecord(art)
+        || (art.tint !== undefined && (!Array.isArray(art.tint) || !art.tint.every((color) => typeof color === 'string' && /^#[\da-f]{6}$/i.test(color))))
+        || (art.texture !== undefined && art.texture !== '' && !isImageDataUrl(art.texture))
+        || (art.caption !== undefined && typeof art.caption !== 'string'))) return false;
+    return project === undefined || (isRecord(project) && typeof project.id === 'string'
+      && typeof project.step === 'number' && Number.isInteger(project.step) && project.step >= 0);
+  });
 }
 
 export function tileAt(city: CityState, x: number, y: number): TileKind | null {

@@ -221,7 +221,7 @@ export function HeartGame() {
       <HeartHud />
       <main className="map-area">
         <CityCanvas overlays={overlays} characters={[...characters.values()]} onTileClick={onTileClick}
-          highlightId={round?.placed?.buildingId ?? null} keyboardNavigation={projectActive} />
+          highlightId={round?.placed?.buildingId ?? null} keyboardNavigation={projectActive || round?.step === 'placing'} />
         {projectActive && <ProjectPlacement />}
         {round?.step === 'placing' && placing && (
           <div className="placing-banner" role="status">

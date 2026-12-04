@@ -4,7 +4,8 @@ import { RESIDENTS, residentTitle } from '../../residents';
 import { ResidentPortrait } from '../ResidentPortrait';
 import { getStory } from '../../stories';
 import type { Reaction, Story } from '../../types';
-import { draftReactions, goStep, submitReflection, useHeart } from '../../hooks/useHeartStore';
+import { draftReactions, revisitDesign, submitReflection, useHeart } from '../../hooks/useHeartStore';
+import { SaveError } from '../SaveError';
 import { SpeakButton } from './StoryStep';
 
 export const MOOD_ICON: Record<Reaction['mood'], string> = { warm: '😊', mixed: '😐', cool: '😟' };
@@ -12,7 +13,9 @@ export const MOOD_LABEL: Record<Reaction['mood'], string> = { warm: '따뜻한 �
 
 /** ⑤ 주민 반응 확인 + 한 줄 성찰 */
 export function ReflectStep({ story }: { story: Story }) {
-  const [text, setText] = useState('');
+  const initialText = useHeart((s) => s.round?.reflectionDraft ?? '');
+  const [text, setText] = useState(initialText);
+  const storageError = useHeart((s) => s.storageError);
   const previewUnlockId = useHeart((s) => s.previewUnlockId);
   const reactions = draftReactions();
   const len = [...text.trim()].length;
@@ -56,10 +59,16 @@ export function ReflectStep({ story }: { story: Story }) {
           {len}/200 · 최소 30자
         </span>
       </label>
+      <SaveError />
       <div className="step-foot">
-        <button className="btn btn-ghost" onClick={() => goStep('design')}>
+        <button className="btn btn-ghost" onClick={() => revisitDesign(text)}>
           ← 디자인 다시 보기
         </button>
+        {storageError && (
+          <button className="btn btn-secondary" disabled={len < 30} onClick={() => submitReflection(text, true)}>
+            이 기록을 파일로 저장
+          </button>
+        )}
         <button className="btn btn-primary" disabled={len < 30} onClick={() => submitReflection(text)}>
           평가 제출
         </button>

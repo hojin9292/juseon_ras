@@ -16,12 +16,39 @@ export function lsSet(key: string, value: string): boolean {
   }
 }
 
-export function lsRemove(key: string): void {
+export function lsRemove(key: string): boolean {
   try {
     window.localStorage.removeItem(key);
+    return true;
   } catch {
-    /* 무시 */
+    return false;
   }
+}
+
+/** 여러 키를 갱신하다 실패하면 이 호출에서 쓴 값만 원래대로 돌린다. */
+export function lsCommit(entries: ReadonlyMap<string, string | null>): boolean {
+  const changes = [...entries].map(([key, next]) => {
+    const previous = lsGet(key);
+    const size = (value: string | null) => value === null ? 0 : key.length + value.length;
+    return { key, previous, next, delta: size(next) - size(previous) };
+  }).filter(({ previous, next }) => previous !== next);
+  // 줄어드는 키를 먼저 반영하면 전체 크기가 줄어드는 교체에서 일시적으로 한도를 넘기지 않는다.
+  changes.sort((a, b) => a.delta - b.delta);
+  const write = (key: string, value: string | null) => value === null ? lsRemove(key) : lsSet(key, value);
+  for (let i = 0; i < changes.length; i++) {
+    const { key, next } = changes[i];
+    if (write(key, next)) continue;
+    for (let j = i - 1; j >= 0; j--) {
+      const { key: rollbackKey, previous } = changes[j];
+      write(rollbackKey, previous);
+    }
+    return false;
+  }
+  return true;
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function lsKeys(prefix: string): string[] {

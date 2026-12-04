@@ -8,6 +8,7 @@ import { displayEnergy, goChapter, openPanel, restartChapter, useHeart } from '.
 import { openProjects } from '../hooks/projectActions';
 import { ArtThumb } from './ArtThumb';
 import { GallerySaveButton } from './Gallery';
+import { SaveError } from './SaveError';
 
 /** 챕터 엔딩 화면 (감사 말풍선 연출이 끝난 뒤 표시) */
 export function EndingCard() {
@@ -59,6 +60,7 @@ export function EndingCard() {
             ))}
           </ol>
         )}
+        <SaveError />
         <div className="row-gap center wrap">
           {canGoNext && nextChapter && (
             <button className="btn btn-primary" data-autofocus onClick={() => goChapter(nextChapter.id)}>

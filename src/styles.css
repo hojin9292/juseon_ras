@@ -120,7 +120,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .city-wrap { position: absolute; inset: 0; }
 .city-canvas { display: block; touch-action: manipulation; cursor: pointer; }
 .city-canvas:focus-visible { outline-offset: -3px; }
-.map-keyboard-hint { position: absolute; top: 12px; left: 12px; z-index: 4; display: flex; flex-direction: column; gap: 3px; padding: 7px 12px; border-radius: 10px; background: #fff; font-size: 14px; pointer-events: none; }
+.map-keyboard-hint { position: absolute; bottom: 12px; left: 12px; z-index: 4; display: flex; flex-direction: column; gap: 3px; padding: 7px 12px; border-radius: 10px; background: #fff; font-size: 14px; pointer-events: none; }
+.map-area:has(.map-keyboard-hint) .guide { visibility: hidden; }
 .overlay-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .overlay-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .overlay-item { position: absolute; width: 0; height: 0; }
@@ -183,6 +184,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 /* ---------- 모달 ---------- */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(30, 20, 50, 0.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 10px; }
 .modal { background: var(--card); border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); max-height: calc(100vh - 20px); overflow: auto; display: flex; flex-direction: column; animation: popIn 0.25s ease; }
+.modal { max-height: calc(100dvh - 20px); overscroll-behavior: contain; }
+.modal:focus { outline: none; }
 .modal-sm { width: min(420px, 100%); }
 .modal-md { width: min(640px, 100%); }
 .modal-lg { width: min(1000px, 100%); }
@@ -384,6 +387,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
   .city-view-tools { bottom: 8px; right: 8px; gap: 3px; }
   .city-view-tools > button { min-width: 32px; min-height: 36px; }
   .map-area:has(.city-view-tools) .guide { bottom: 57px; }
+  .map-keyboard-hint { bottom: 57px; }
 }
 
 .resident-portrait { display: block; width: 32px; height: 32px; flex: none; object-fit: cover; border-radius: 8px; }

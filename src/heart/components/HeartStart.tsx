@@ -11,9 +11,14 @@ export function HeartStart() {
   const [info, setInfo] = useState<string | null>(null);
   const [players, setPlayers] = useState(listPlayers);
   const [overwrite, setOverwrite] = useState(false);
+  const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const readingFile = useRef(false);
+  const playerLimit = `이 기기에는 기록을 ${MAX_PLAYERS}개까지 저장할 수 있어요. 선생님께 정리를 부탁해 주세요.`;
 
   const startNew = () => {
+    if (readingFile.current) return;
+    setInfo(null);
     const c = code.trim();
     const err = validateCode(c);
     if (err) return setError(err);
@@ -21,26 +26,36 @@ export function HeartStart() {
       setOverwrite(true);
       return setError(`'${c}' 별명의 기록이 이미 있어요. 이어하기를 쓰거나, 한 번 더 누르면 새로 시작해요(기존 기록 삭제).`);
     }
-    if (!playerExists(c) && players.length >= MAX_PLAYERS) {
-      return setError(`이 기기에는 기록을 ${MAX_PLAYERS}개까지 저장할 수 있어요. 선생님께 정리를 부탁해 주세요.`);
+    if (!playerExists(c) && listPlayers().length >= MAX_PLAYERS) {
+      return setError(playerLimit);
     }
-    enterHeart(c, true);
+    if (!enterHeart(c, true)) setError('새 기록을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.');
   };
 
   const onFile = async (f: File | undefined) => {
+    if (!f || readingFile.current) return;
     setError(null);
     setInfo(null);
-    if (!f) return;
     if (f.size > 5 * 1024 * 1024) return setError('파일이 너무 커요. 마음 도시에서 저장한 기록 파일을 골라 주세요.');
-    const text = await f.text();
-    const res = parseBundle(text);
-    if (!res.ok) return setError(res.error);
-    const c = res.bundle.heart.playerCode;
-    if (playerExists(c) && !window.confirm(`'${c}' 기록이 이미 이 기기에 있어요. 불러온 기록으로 바꿀까요?`)) return;
-    const r = importBundle(res.bundle);
-    if (!r.ok) return setError('저장 공간이 부족해 불러오지 못했어요.');
-    setPlayers(listPlayers());
-    setInfo(`'${c}' 기록을 불러왔어요. 아래 목록에서 골라 이어하세요.`);
+    readingFile.current = true;
+    setImporting(true);
+    try {
+      const res = parseBundle(await f.text());
+      if (!res.ok) return setError(res.error);
+      const c = res.bundle.heart.playerCode;
+      const exists = playerExists(c);
+      if (!exists && listPlayers().length >= MAX_PLAYERS) return setError(playerLimit);
+      if (exists && !window.confirm(`'${c}' 기록이 이미 이 기기에 있어요. 불러온 기록으로 바꿀까요?`)) return;
+      if (!importBundle(res.bundle).ok) return setError('파일을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.');
+      setOverwrite(false);
+      setPlayers(listPlayers());
+      setInfo(`'${c}' 기록을 불러왔어요. 이어하기에서 골라 주세요.`);
+    } catch {
+      setError('파일을 읽지 못했어요. 저장한 기록 파일을 다시 선택해 주세요.');
+    } finally {
+      readingFile.current = false;
+      setImporting(false);
+    }
   };
 
   return (
@@ -66,7 +81,7 @@ export function HeartStart() {
                 setError(null);
                 setOverwrite(false);
               }}
-              onKeyDown={(e) => e.key === 'Enter' && startNew()}
+              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && startNew()}
               placeholder="예: 하늘고래"
               aria-describedby="code-help"
             />
@@ -74,7 +89,7 @@ export function HeartStart() {
           <p id="code-help" className="hint">
             ⚠️ 실명 말고 별명으로 써 주세요. 기록은 이 기기에만 저장돼요.
           </p>
-          <button className="btn btn-primary" onClick={startNew}>
+          <button className="btn btn-primary" disabled={importing} onClick={startNew}>
             {overwrite ? '새로 시작 (기존 기록 삭제)' : '새로 시작 ✨'}
           </button>
         </section>
@@ -86,7 +101,10 @@ export function HeartStart() {
           ) : (
             <div className="player-list">
               {players.map((p) => (
-                <button key={p.code} className="btn btn-secondary player-btn" onClick={() => enterHeart(p.code, false)}>
+                <button key={p.code} className="btn btn-secondary player-btn" disabled={importing}
+                  onClick={() => {
+                    if (!enterHeart(p.code, false)) setError('이 기록을 읽지 못했어요. 기록 파일이 있다면 다시 불러와 주세요.');
+                  }}>
                   {p.code}
                   <small>{new Date(p.updatedAt).toLocaleDateString('ko-KR')}</small>
                 </button>
@@ -108,8 +126,8 @@ export function HeartStart() {
               e.target.value = '';
             }}
           />
-          <button className="btn btn-secondary" onClick={() => fileRef.current?.click()}>
-            📂 기록 파일(.json) 고르기
+          <button className="btn btn-secondary" disabled={importing} onClick={() => fileRef.current?.click()}>
+            {importing ? '기록 읽는 중…' : '📂 기록 파일(.json) 고르기'}
           </button>
         </section>
 
@@ -123,7 +141,7 @@ export function HeartStart() {
             {info}
           </p>
         )}
-        <button className="btn btn-ghost" onClick={() => gameStore.set({ screen: 'menu' })}>
+        <button className="btn btn-ghost" disabled={importing} onClick={() => gameStore.set({ screen: 'menu' })}>
           ← 처음 화면
         </button>
       </main>
