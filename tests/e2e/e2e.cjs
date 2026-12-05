@@ -1,6 +1,6 @@
 // 마음 도시 E2E: 전 라운드 진행 (S01-r2 → S02, S04-r1 → S05), 콘솔·네트워크 감시
 const assert = require('node:assert/strict');
-const { choosePlan, generateArtwork, review, stroke } = require('./studio.cjs');
+const { choosePlan, generateArtwork, review, stroke, useStudyMode } = require('./studio.cjs');
 const { chromium } = require('playwright');
 const URL = process.env.URL || 'http://localhost:4173/';
 const OUT = process.env.OUT || require('path').join(__dirname, 'out');
@@ -11,6 +11,7 @@ const PATH = { S01: 1, S02: 1, S03: 0, S04: 0, S05: 2, S06: 0, S07: 2, S08: 1 };
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 650 }, acceptDownloads: true });
   const page = await ctx.newPage();
+  await useStudyMode(page);
   const errors = [];
   const external = [];
   page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('GL Driver Message')) errors.push(`${m.type()}: ${m.text()}`); });

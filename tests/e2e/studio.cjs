@@ -1,6 +1,14 @@
 const memo = '강변을 걷는 주민의 접근을 우선하지만 야간의 운영과 동선 문제는 계속 조사해야 합니다.';
 const review = '주민 반응에서 개선된 지점을 확인했고, 다음에는 다른 시간대의 이용자 수와 불편 신고를 비교할 계획입니다.';
 
+async function useStudyMode(page) {
+  await page.addInitScript(() => {
+    const key = 'heartcity-admin:v1';
+    const settings = JSON.parse(localStorage.getItem(key) || '{}');
+    localStorage.setItem(key, JSON.stringify({ ...settings, roundMode: 'study' }));
+  });
+}
+
 async function choosePlan(page, index) {
   await page.locator('.response-card').nth(index).click();
   await page.getByRole('textbox', { name: '설계 판단 기록' }).fill(memo);
@@ -21,4 +29,4 @@ async function stroke(page) {
   await page.mouse.up();
 }
 
-module.exports = { choosePlan, generateArtwork, review, stroke };
+module.exports = { choosePlan, generateArtwork, review, stroke, useStudyMode };

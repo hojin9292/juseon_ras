@@ -4,7 +4,7 @@ import { RESIDENTS, residentTitle } from '../../residents';
 import { ResidentPortrait } from '../ResidentPortrait';
 import { getStory } from '../../stories';
 import type { Reaction, Story } from '../../types';
-import { draftReactions, revisitDesign, submitReflection, useHeart } from '../../hooks/useHeartStore';
+import { draftReactions, revisitDesign, saveRound, useHeart } from '../../hooks/useHeartStore';
 import { SaveError } from '../SaveError';
 import { SpeakButton } from './StoryStep';
 
@@ -65,11 +65,11 @@ export function ReflectStep({ story }: { story: Story }) {
           ← 디자인 다시 보기
         </button>
         {storageError && (
-          <button className="btn btn-secondary" disabled={len < 30} onClick={() => submitReflection(text, true)}>
+          <button className="btn btn-secondary" disabled={len < 30} onClick={() => saveRound(text, true)}>
             이 기록을 파일로 저장
           </button>
         )}
-        <button className="btn btn-primary" disabled={len < 30} onClick={() => submitReflection(text)}>
+        <button className="btn btn-primary" disabled={len < 30} onClick={() => saveRound(text)}>
           평가 제출
         </button>
       </div>

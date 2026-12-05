@@ -88,6 +88,22 @@ function Panel() {
       <h1>👩‍🏫 교사 모드</h1>
 
       <section>
+        <h2>플레이 방식</h2>
+        <div className="row-gap wrap">
+          <button className={`btn ${settings.roundMode === 'play' ? 'btn-primary' : 'btn-secondary'}`}
+            aria-pressed={settings.roundMode === 'play'} onClick={() => saveTeacherSettings({ roundMode: 'play' })}>
+            기본 놀이
+            <small>짧은 이야기, 그림 선택, 꾸미기</small>
+          </button>
+          <button className={`btn ${settings.roundMode === 'study' ? 'btn-primary' : 'btn-secondary'}`}
+            aria-pressed={settings.roundMode === 'study'} onClick={() => saveTeacherSettings({ roundMode: 'study' })}>
+            수업용 깊이 생각하기
+            <small>근거 분석, 설계 비교, 성찰</small>
+          </button>
+        </div>
+      </section>
+
+      <section>
         <h2>수업 모드 프리셋</h2>
         <div className="row-gap wrap">
           {(Object.keys(PRESETS) as Exclude<Preset, 'custom'>[]).map((k) => (

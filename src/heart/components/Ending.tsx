@@ -3,19 +3,24 @@ import { Modal } from '../../ui/Modal';
 import { CHAPTERS, getChapter } from '../chapters';
 import { getStory } from '../stories';
 import { allChaptersDone, chapterRounds, currentChapter, getWeather, isChapterOpen, nextChapterId } from '../storyEngine';
-import { chapterMode } from '../teacher';
+import { chapterMode, useTeacherSettings } from '../teacher';
+import { earnedStickers } from '../play';
 import { displayEnergy, goChapter, openPanel, restartChapter, useHeart } from '../hooks/useHeartStore';
 import { openProjects } from '../hooks/projectActions';
 import { ArtThumb } from './ArtThumb';
 import { GallerySaveButton } from './Gallery';
+import { StickerBook } from './PlayRound';
 import { SaveError } from './SaveError';
 
 /** 챕터 엔딩 화면 (감사 말풍선 연출이 끝난 뒤 표시) */
 export function EndingCard() {
   const save = useHeart((s) => s.save);
   const energy = useHeart(displayEnergy);
+  const play = useTeacherSettings().roundMode === 'play';
   const [confirm, setConfirm] = useState(false);
+  const [showStickers, setShowStickers] = useState(false);
   if (!save) return null;
+  if (showStickers) return <StickerBook onClose={() => setShowStickers(false)} />;
   const chapter = getChapter(currentChapter(save));
   const rounds = chapterRounds(save, chapter.id);
   const mine = [...rounds].reverse().find((r) => getStory(r.storyId)?.final);
@@ -26,7 +31,7 @@ export function EndingCard() {
   const canGoNext = !!nextChapter && isChapterOpen(save, nextChapter.id, chapterMode());
   // 가장 자주 읽어 낸 감정 (정답 판정이 아닌 단순 기록 요약)
   const counts = new Map<string, number>();
-  rounds.forEach((r) => counts.set(r.emotion, (counts.get(r.emotion) ?? 0) + 1));
+  rounds.forEach((r) => { if (r.emotion) counts.set(r.emotion, (counts.get(r.emotion) ?? 0) + 1); });
   const topEmotion = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   return (
     <Modal title={everything ? '🌈 마음 도시가 모두 완성되었어요' : `${chapter.icon} 챕터 ${chapter.no} · ${chapter.title} 완성!`} size="md" className="ending-card">
@@ -39,11 +44,13 @@ export function EndingCard() {
             {everything && <> · 네 동네에서 만난 이웃 <b>{save.rounds.length}명</b></>}
           </small>
         </p>
-        <ul className="ending-chips" aria-label="여정 요약">
+        {play ? (
+          <button className="btn btn-secondary" onClick={() => setShowStickers(true)}>⭐ 모은 스티커 {earnedStickers(save).size}개 보기</button>
+        ) : <ul className="ending-chips" aria-label="여정 요약">
           <li>💗 마음 에너지 <b>{energy}</b></li>
           <li>{weather.icon} 동네 날씨 <b>{weather.label}</b></li>
           {topEmotion && <li>🔎 가장 자주 읽은 감정 <b>{topEmotion}</b></li>}
-        </ul>
+        </ul>}
         <ul className="ending-mosaic" aria-label="이 챕터에서 만든 마음 공간들">
           {rounds.map((r, i) => (
             <li key={`${r.storyId}-${i}`} className={r === mine ? 'mine' : ''}>
@@ -52,7 +59,7 @@ export function EndingCard() {
             </li>
           ))}
         </ul>
-        {mine && <p className="ending-quote">“{mine.reflection}”</p>}
+        {!play && mine?.reflection && <p className="ending-quote">“{mine.reflection}”</p>}
         {everything && (
           <ol className="ending-journey" aria-label="네 동네의 여정">
             {CHAPTERS.map((c) => (

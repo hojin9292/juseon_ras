@@ -3,6 +3,7 @@ import cityCover from '../../assets/city-cover.webp';
 import { gameStore } from '../../game/gameStore';
 import { MAX_PLAYERS, importBundle, listPlayers, parseBundle, playerExists, validateCode } from '../save';
 import { enterHeart } from '../hooks/useHeartStore';
+import { useTeacherSettings } from '../teacher';
 
 /** 마음 도시 시작 화면: 새로 시작 / 이어하기 / 기록 불러오기 */
 export function HeartStart() {
@@ -14,6 +15,7 @@ export function HeartStart() {
   const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const readingFile = useRef(false);
+  const play = useTeacherSettings().roundMode === 'play';
   const playerLimit = `이 기기에는 기록을 ${MAX_PLAYERS}개까지 저장할 수 있어요. 선생님께 정리를 부탁해 주세요.`;
 
   const startNew = () => {
@@ -30,6 +32,15 @@ export function HeartStart() {
       return setError(playerLimit);
     }
     if (!enterHeart(c, true)) setError('새 기록을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.');
+  };
+
+  const startQuick = () => {
+    if (readingFile.current) return;
+    setInfo(null);
+    if (listPlayers().length >= MAX_PLAYERS) return setError(playerLimit);
+    let number = 1;
+    while (playerExists(`별빛${number}`)) number += 1;
+    if (!enterHeart(`별빛${number}`, true)) setError('새 기록을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.');
   };
 
   const onFile = async (f: File | undefined) => {
@@ -65,12 +76,13 @@ export function HeartStart() {
           <img src={cityCover} alt="" width="1740" height="580" />
           <div>
             <h1>마음 도시</h1>
-            <p>주민의 마음을 읽고, 공간으로 답하는 도시</p>
+            <p>{play ? '친구를 만나고 나만의 동네를 만들어요' : '주민의 마음을 읽고, 공간으로 답하는 도시'}</p>
           </div>
         </header>
 
         <section aria-labelledby="new-h">
           <h2 id="new-h">새로 시작</h2>
+          {play && <button className="btn btn-primary" disabled={importing} onClick={startQuick}>▶ 바로 놀기</button>}
           <label className="field">
             <span>별명 (2~8자)</span>
             <input

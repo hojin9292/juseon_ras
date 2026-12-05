@@ -15,10 +15,12 @@ import { selectProjectTile } from '../hooks/projectActions';
 import {
   cancelPlacing,
   draftReactions,
+  openPanel,
   openRound,
   placeAt,
   placeNearest,
   reactionsFinished,
+  saveRound,
   useHeart,
 } from '../hooks/useHeartStore';
 import { ChapterIntro, ChapterMap } from './ChapterMap';
@@ -27,6 +29,8 @@ import { EndingCard } from './Ending';
 import { Gallery } from './Gallery';
 import { HeartHud } from './HeartHud';
 import { ProjectPlacement, ProjectsPanel, ProjectStudio } from './Projects';
+import { StickerBook } from './PlayRound';
+import { SaveError } from './SaveError';
 import { MOOD_ICON, MOOD_LABEL } from './steps/ReflectStep';
 import { RoundModal } from './RoundModal';
 import { Tutorial } from './Tutorial';
@@ -78,12 +82,18 @@ export function HeartGame() {
   const placing = useGameState((s) => s.placing);
   const reduced = useGameState((s) => s.reducedMotion);
   const settings = useTeacherSettings();
+  const play = settings.roundMode === 'play';
+  const storageError = useHeart((s) => s.storageError);
 
   const story = useMemo(() => (save ? getNextStory(save, engineOptions()) : null), [save, settings]);
 
   // 반응 말풍선 단계
   const reacting = !!round && round.step === 'reflect' && !round.reactionsDone;
-  const reactions = useMemo(() => (reacting ? draftReactions() : []), [reacting, round?.responseId]);
+  const reactions = useMemo(() => {
+    if (!reacting) return [];
+    const all = draftReactions();
+    return round?.play ? all.slice(0, 1) : all;
+  }, [reacting, round?.play, round?.responseId]);
   const shownReactions = useSequence(reacting, reactions.length, 1500, reduced);
 
   // 엔딩 연출
@@ -96,7 +106,7 @@ export function HeartGame() {
       .filter((s) => s?.chapter === chapter)
       .map((s) => s!.resident.id);
   }, [save]);
-  const shownThanks = useSequence(ending, met.length, 1200, reduced);
+  const shownThanks = useSequence(ending, met.length, 1200, reduced || play);
   const [endingCardOpen, setEndingCardOpen] = useState(false);
   useEffect(() => {
     if (!ending) {
@@ -104,11 +114,11 @@ export function HeartGame() {
       return;
     }
     setEndingCamera(true);
-    if (shownThanks >= met.length) {
-      const t = window.setTimeout(() => setEndingCardOpen(true), reduced ? 300 : 1800);
+    if (play || shownThanks >= met.length) {
+      const t = window.setTimeout(() => setEndingCardOpen(true), reduced || play ? 300 : 1800);
       return () => window.clearTimeout(t);
     }
-  }, [ending, shownThanks, met.length, reduced]);
+  }, [ending, shownThanks, met.length, reduced, play]);
 
   if (!save) return null;
 
@@ -194,7 +204,7 @@ export function HeartGame() {
   }
   // 엔딩 감사 말풍선
   if (ending) {
-    met.slice(0, shownThanks).forEach((who) => {
+    met.slice(0, play ? Math.min(shownThanks, 2) : shownThanks).forEach((who) => {
       const tile = residentTile(who, save);
       if (!tile) return;
       overlays.push({ id: `thanks-${who}`, characterId: RESIDENTS[who]?.avatar, tile, dy: -4, node: <Bubble who={who} text={THANKS[who] ?? '고마워요.'} /> });
@@ -229,14 +239,21 @@ export function HeartGame() {
               🏗️ <b>{placing.label}</b> — 반짝이는 칸을 눌러 놓아 주세요.
             </span>
             <button className="btn btn-secondary small" onClick={() => placeNearest()}>
-              ⌨️ 가까운 빈 자리에 놓기
+              {round.play ? '가까운 빈 자리에 놓기' : '⌨️ 가까운 빈 자리에 놓기'}
             </button>
             <button className="btn btn-ghost small" onClick={() => cancelPlacing()}>
-              ← 다른 응답 고르기
+              {round.play ? '← 다시 고르기' : '← 다른 응답 고르기'}
             </button>
           </div>
         )}
-        {reacting && shownReactions >= reactions.length && (
+        {reacting && round?.play && (
+          <div className="continue-dock play-finish">
+            <SaveError />
+            {storageError && <button className="btn btn-secondary" onClick={() => saveRound('', true)}>파일로 저장</button>}
+            <button className="btn btn-primary" autoFocus onClick={() => saveRound()}>🎉 완성!</button>
+          </div>
+        )}
+        {reacting && !round?.play && shownReactions >= reactions.length && (
           <div className="continue-dock">
             <button className="btn btn-primary" data-autofocus onClick={() => reactionsFinished()} autoFocus>
               반응을 다 봤어요 → 성찰 쓰기
@@ -250,6 +267,7 @@ export function HeartGame() {
       {panel === 'tutorial' && <Tutorial />}
       {panel === 'diary' && <Diary />}
       {panel === 'gallery' && <Gallery />}
+      {panel === 'stickers' && <StickerBook onClose={() => openPanel(null)} />}
       {panel === 'chapters' && <ChapterMap />}
       {panel === 'chapter-intro' && <ChapterIntro />}
       {panel === 'projects' && <ProjectsPanel />}

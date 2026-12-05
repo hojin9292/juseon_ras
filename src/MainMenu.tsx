@@ -30,10 +30,10 @@ export function MainMenu() {
 
         <main className="menu-main">
           <section className="menu-hero" aria-labelledby="menu-title">
-            <img className="menu-hero-art" src={cityCover} alt="" width="1740" height="580" fetchPriority="high" />
+            <img className="menu-hero-art" src={cityCover} alt="" width="1740" height="580" />
             <div className="menu-hero-copy">
-              <h1 id="menu-title">이웃의 마음을 듣고<br />공간으로 답하는 도시</h1>
-              <p>이웃의 이야기를 듣고, 동네 프로젝트와 자유 설계로 나만의 도시를 만들어 보세요.</p>
+              <h1 id="menu-title">친구를 만나고<br />우리 마을을 꾸며요</h1>
+              <p>놀이터와 벽화를 만들어요. 네 동네를 여행하며 스티커를 모아 보세요.</p>
               <button className="btn btn-primary menu-start" onClick={start}>
                 마음 도시 시작하기 <span aria-hidden="true">→</span>
               </button>

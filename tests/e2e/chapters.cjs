@@ -53,7 +53,7 @@ async function playRound(page) {
   page.on('crash', () => console.log('PAGE CRASH'));
 
   await page.goto(URL);
-  await page.evaluate(() => localStorage.setItem('heartcity-admin:v1', JSON.stringify({ preset: '45', maxStories: 3, chapterMode: 'sequential' })));
+  await page.evaluate(() => localStorage.setItem('heartcity-admin:v1', JSON.stringify({ preset: '45', maxStories: 3, chapterMode: 'sequential', roundMode: 'study' })));
   await page.reload();
   await page.getByRole('button', { name: /마음 도시/ }).click();
   await page.getByPlaceholder('예: 하늘고래').fill('ch1');

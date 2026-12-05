@@ -1,0 +1,127 @@
+const assert = require('node:assert/strict');
+const { mkdirSync } = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const url = process.env.URL || 'http://localhost:4173/';
+const out = process.env.OUT || path.join(__dirname, 'out');
+const saveKey = 'heartcity:v1:별빛1';
+const cityKey = `${saveKey}:city`;
+
+async function readRecord(page, key) {
+  return page.evaluate((storageKey) => JSON.parse(localStorage.getItem(storageKey)), key);
+}
+
+async function finishRound(page, decorate = false) {
+  await page.getByRole('button', { name: '가까운 빈 자리에 놓기', exact: true }).click();
+  const studio = page.getByRole('dialog');
+  assert.equal(await studio.getByRole('textbox').count(), 0);
+  if (decorate) {
+    const pattern = studio.getByRole('button', { name: '별빛 타일' });
+    await pattern.click();
+    assert.equal(await pattern.getAttribute('aria-pressed'), 'true');
+    await studio.getByRole('button', { name: '이 무늬로 꾸미기' }).click();
+  } else {
+    await studio.getByRole('button', { name: '그대로 둘래요' }).click();
+  }
+  await page.getByRole('button', { name: /완성!/ }).click();
+}
+
+async function run() {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', hasTouch: true });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().includes('GL Driver Message')) errors.push(message.text());
+    });
+    await page.addInitScript(() => {
+      const key = 'heartcity-admin:v1';
+      if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ maxStories: 2, preset: 'custom' }));
+    });
+    mkdirSync(out, { recursive: true });
+    await page.goto(url);
+    await page.getByRole('button', { name: /마음 도시 시작하기/ }).click();
+    await page.getByRole('button', { name: /바로 놀기/ }).tap();
+    await page.getByRole('button', { name: '시작하기', exact: true }).tap();
+    await page.getByRole('button', { name: /동네 둘러보기/ }).tap();
+    const marker = page.locator('button.story-marker');
+    const startingEnergy = (await readRecord(page, saveKey)).energy;
+    await marker.tap({ force: true });
+    const request = page.getByRole('dialog', { name: /강변 할머니/ });
+    await request.waitFor();
+    assert.equal(await request.locator('.play-choice').count(), 3);
+    assert.equal(await request.getByRole('textbox').count(), 0);
+    await page.screenshot({ path: path.join(out, 'play-friend.png') });
+    await request.getByRole('button', { name: '강변 벽화', exact: true }).tap();
+    await finishRound(page, true);
+
+    const saved = await readRecord(page, saveKey);
+    assert.equal(saved.rounds[0].play, true);
+    assert.equal(saved.rounds[0].reflection, '');
+    assert.equal(saved.rounds[0].emotion, undefined);
+    assert.equal(saved.energy, startingEnergy);
+    const city = await readRecord(page, cityKey);
+    const mural = city.buildings.find((building) => building.heart);
+    assert.equal(mural.label, '강변 벽화');
+    assert.match(mural.art.texture, /^data:image\/(webp|png);base64,/);
+
+    const stickerButton = page.getByRole('button', { name: /마을 스티커 1개/ });
+    await stickerButton.tap();
+    const book = page.getByRole('dialog', { name: '마을 스티커' });
+    assert.equal(await book.locator('.earned').count(), 1);
+    assert.equal(await book.locator('.missing').count(), 6);
+    await book.getByRole('button', { name: '닫기' }).tap();
+
+    await page.getByRole('button', { name: '동네 꾸미기', exact: true }).tap();
+    const board = page.getByRole('dialog', { name: '동네 프로젝트' });
+    await board.getByRole('button', { name: /^나무 마루 / }).tap();
+    await page.getByRole('button', { name: '가까운 빈자리', exact: true }).tap();
+    const project = page.getByRole('dialog', { name: '나무 마루 꾸미기' });
+    await project.getByRole('button', { name: '그대로 둘래요' }).tap();
+    await board.waitFor();
+    assert((await readRecord(page, cityKey)).buildings.some((building) => building.project));
+
+    await page.reload();
+    await page.getByRole('button', { name: /마음 도시 시작하기/ }).click();
+    await page.getByRole('button', { name: /^별빛1/ }).tap();
+    await stickerButton.waitFor();
+    assert.match(await marker.getAttribute('aria-label'), /가게 주인/);
+
+    for (let chapter = 1; chapter <= 4; chapter += 1) {
+      const count = chapter === 1 ? 2 : 3;
+      for (let round = 0; round < count; round += 1) {
+        try {
+          await marker.tap({ timeout: 20000 });
+          await page.getByRole('dialog').locator('.play-choice').first().tap({ timeout: 20000 });
+          await finishRound(page);
+        } catch (error) {
+          await page.screenshot({ path: path.join(out, `play-chapter-${chapter}-round-${round + 1}-failed.png`) });
+          throw error;
+        }
+      }
+      if (chapter === 1) {
+        await page.getByRole('button', { name: /모은 스티커/ }).tap();
+        await book.getByRole('button', { name: '닫기' }).tap();
+      }
+      if (chapter < 4) {
+        await page.getByRole('button', { name: /다음 챕터/ }).tap();
+        await page.getByRole('button', { name: /동네 둘러보기/ }).tap();
+      }
+    }
+    const finalSave = await readRecord(page, saveKey);
+    assert.equal(finalSave.rounds.length, 12);
+    assert(finalSave.rounds.every(({ play }) => play === true));
+    for (const id of ['S08', 'S16', 'S26', 'S36']) assert(finalSave.completed.includes(id));
+    await page.getByRole('button', { name: /이 챕터 다시 하기/ }).tap();
+    await page.getByRole('button', { name: /네, 다시 할래요/ }).tap();
+    assert.deepEqual((await readRecord(page, saveKey)).stickers, finalSave.stickers);
+    assert.deepEqual(errors, []);
+    console.log('기본 놀이: 모바일 시작, 꾸미기, 스티커, 프로젝트, 이어하기, 네 동네 완료');
+  } finally {
+    await browser.close();
+  }
+}
+
+run().catch((error) => { console.error(error); process.exitCode = 1; });

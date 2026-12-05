@@ -65,9 +65,10 @@ export interface RoundDesign {
 
 export interface RoundLog {
   storyId: string;
-  emotion: Emotion;
-  intensity: 1 | 2 | 3 | 4 | 5;
-  evidenceIdx: number;
+  play?: true;
+  emotion?: Emotion;
+  intensity?: 1 | 2 | 3 | 4 | 5;
+  evidenceIdx?: number;
   /** 구버전 파일에는 두 항목이 없다. */
   hypothesisIdx?: number;
   decisionNote?: string;
@@ -89,6 +90,7 @@ export interface HeartSave {
   rounds: RoundLog[];
   unlocked: string[]; // 열린 사연 id
   completed: string[];
+  stickers?: BuildType[];
   cityStateRef: string; // 도시 세이브 키 참조
   tutorialSeen?: boolean;
   /** 엔딩을 본 적 있는지 */

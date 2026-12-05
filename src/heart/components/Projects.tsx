@@ -13,6 +13,8 @@ import { BLUEPRINTS, canFreeDesign, districtProjects, PROJECT_BY_ID, projectStat
 import { RESIDENTS } from '../residents';
 import { currentChapter } from '../storyEngine';
 import { DesignEditor } from './DesignEditor';
+import { PlayDecorate } from './PlayRound';
+import { useTeacherSettings } from '../teacher';
 import { ResidentPortrait } from './ResidentPortrait';
 import './projects.css';
 
@@ -35,6 +37,7 @@ export function ProjectsPanel() {
   const save = useHeart((s) => s.save);
   const city = useGameState((s) => s.city);
   const selected = useHeart((s) => s.projectFocus);
+  const play = useTeacherSettings().roundMode === 'play';
   const [confirmUndo, setConfirmUndo] = useState<string | null>(null);
   const [undoError, setUndoError] = useState(false);
   if (!save || !city) return null;
@@ -124,14 +127,16 @@ export function ProjectsPanel() {
                 <ResidentPortrait avatar={resident.avatar} />
                 <figcaption>
                   <b>{resident.title}</b>
-                  <p>“{current.done ? project.feedback : project.request}”</p>
+                  <p>“{play
+                    ? (current.done ? '새로운 공간이 생겼어요. 고마워요!' : `같이 꾸며요! 우리가 만날 곳은 ${project.place}.`)
+                    : (current.done ? project.feedback : project.request)}”</p>
                 </figcaption>
               </figure>
               <ol className="project-checkpoints" aria-label="설치 진행">
                 {project.steps.map(({ goal }, index) => (
                   <li key={goal} className={current.builds[index] ? 'complete' : ''} aria-current={current.next === index ? 'step' : undefined}>
                     <span aria-hidden="true">{current.builds[index] ? '✓' : index + 1}</span>
-                    <span>{current.builds[index]?.label ?? goal}</span>
+                    <span>{current.builds[index]?.label ?? (play ? `${index + 1}번째 시설` : goal)}</span>
                   </li>
                 ))}
               </ol>
@@ -184,19 +189,22 @@ export function ProjectPlacement() {
 
 export function ProjectStudio() {
   const draft = useHeart((s) => s.projectDraft);
+  const play = useTeacherSettings().roundMode === 'play';
   if (!draft?.tile) return null;
   const blueprint = BLUEPRINTS[draft.blueprint];
   const project = PROJECT_BY_ID.get(draft.projectId);
   return (
-    <Modal title={`${blueprint.name} 꾸미기`} size="xl" className="project-studio-modal" onClose={returnToProjectMap}>
+    <Modal title={`${blueprint.name} 꾸미기`} size={play ? 'md' : 'xl'} className="project-studio-modal" onClose={returnToProjectMap}>
       <div className="project-studio-tools">
-        <span>{project?.title ?? '자유 설계'} · {draft.tile.y + 1}행 {draft.tile.x + 1}열</span>
+        <span>{project?.title ?? '자유 설계'}{!play && ` · ${draft.tile.y + 1}행 ${draft.tile.x + 1}열`}</span>
         <button className="btn btn-ghost" onClick={returnToProjectMap}>위치 다시 고르기</button>
-        <button className="btn btn-secondary" onClick={() => installProject()}>기본 외형으로 설치</button>
+        {!play && <button className="btn btn-secondary" onClick={() => installProject()}>기본 외형으로 설치</button>}
         {draft.error && <p className="error" role="alert">{draft.error}</p>}
       </div>
-      <DesignEditor target={blueprint.target} brief={blueprint.detail} initial={draft.studioDraft}
-        onChange={setProjectStudioDraft} onDone={installProject} />
+      {play ? <PlayDecorate blueprint={draft.blueprint} onDone={installProject} /> : (
+        <DesignEditor target={blueprint.target} brief={blueprint.detail} initial={draft.studioDraft}
+          onChange={setProjectStudioDraft} onDone={installProject} />
+      )}
     </Modal>
   );
 }

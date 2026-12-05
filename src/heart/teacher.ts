@@ -14,6 +14,7 @@ export interface TeacherSettings {
   /** 챕터마다 마지막 사연 전까지 진행할 최대 사연 수 */
   maxStories: number;
   preset: Preset;
+  roundMode: 'play' | 'study';
   /** 챕터 열기 방식: 순서대로 / 모두 열기 */
   chapterMode: ChapterMode;
   /** 이 설정을 저장할 때 존재하던 사연 id (새로 추가된 사연은 자동으로 켠다) */
@@ -40,6 +41,7 @@ function load(): TeacherSettings {
     enabled: ALL_IDS.filter((id) => enabled.includes(id)),
     maxStories: typeof s?.maxStories === 'number' ? s.maxStories : DEFAULT_MAX_STORIES,
     preset: (s?.preset as Preset) ?? '90',
+    roundMode: s?.roundMode === 'study' ? 'study' : 'play',
     chapterMode: s?.chapterMode === 'open' ? 'open' : 'sequential',
     knownIds: ALL_IDS,
   };

@@ -216,7 +216,7 @@ export function completeRound(save: HeartSave, log: RoundLog, story: Story): Hea
       : save.unlocked;
   return {
     ...save,
-    energy: Math.max(0, save.energy - resp.cost + reflectionBonus(log.reflection)),
+    energy: log.play ? save.energy : Math.max(0, save.energy - resp.cost + reflectionBonus(log.reflection)),
     rounds: [...save.rounds, finalLog],
     completed: save.completed.includes(story.id) ? save.completed : [...save.completed, story.id],
     unlocked,
@@ -226,13 +226,13 @@ export function completeRound(save: HeartSave, log: RoundLog, story: Story): Hea
 /** 마음 일기장: 기존 성찰에 한 줄 덧붙이기 (+5, 라운드당 1회) */
 export function supplementRound(save: HeartSave, roundIdx: number, text: string): HeartSave {
   const r = save.rounds[roundIdx];
-  if (!r || r.supplement || text.trim().length < 5) return save;
+  if (!r || r.play || r.supplement || text.trim().length < 5) return save;
   const rounds = save.rounds.map((x, i) => (i === roundIdx ? { ...x, supplement: text.trim() } : x));
   return { ...save, rounds, energy: save.energy + SUPPLEMENT_BONUS };
 }
 
 export function canSupplementAny(save: HeartSave): boolean {
-  return save.rounds.some((r) => !r.supplement);
+  return save.rounds.some((r) => !r.play && !r.supplement);
 }
 
 /** 사연 주인공 마커 위치. auto면 이 사연을 연 라운드의 배치 위치 옆 */

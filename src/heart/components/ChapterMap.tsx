@@ -64,6 +64,7 @@ export function ChapterMap() {
 /** 챕터를 처음 열 때 보여 주는 소개 카드 */
 export function ChapterIntro() {
   const save = useHeart((s) => s.save);
+  const play = useTeacherSettings().roundMode === 'play';
   if (!save) return null;
   const c = getChapter(currentChapter(save));
   return (
@@ -75,16 +76,16 @@ export function ChapterIntro() {
         </div>
         <HojinMessage pose="reading">
           <div className="tut-lines">
-            {c.intro.map((line) => (
+            {(play ? c.intro.slice(0, 1) : c.intro).map((line) => (
               <p key={line}>{line}</p>
             ))}
           </div>
         </HojinMessage>
-        <ul className="chapter-topics" aria-label="이 챕터에서 생각해 볼 것">
+        {!play && <ul className="chapter-topics" aria-label="이 챕터에서 생각해 볼 것">
           {c.topics.map((t) => (
             <li key={t}># {t}</li>
           ))}
-        </ul>
+        </ul>}
         <SaveError />
         <div className="step-foot">
           <button className="btn btn-ghost" onClick={() => { if (finishChapterIntro()) openPanel('chapters'); }}>📚 챕터 지도</button>

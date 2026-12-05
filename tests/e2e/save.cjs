@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { choosePlan, generateArtwork, review } = require('./studio.cjs');
+const { choosePlan, generateArtwork, review, useStudyMode } = require('./studio.cjs');
 
 const url = process.env.URL || 'http://localhost:4173/';
 const out = process.env.OUT || path.join(__dirname, 'out');
@@ -14,6 +14,7 @@ async function run() {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce', acceptDownloads: true });
+    await useStudyMode(page);
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(url);

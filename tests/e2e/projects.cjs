@@ -65,7 +65,7 @@ async function run() {
       if (message.type() === 'error' && !message.text().includes('GL Driver Message')) errors.push(message.text());
     });
     await page.addInitScript(() => {
-      localStorage.setItem('heartcity-admin:v1', JSON.stringify({ maxStories: 3, preset: '45' }));
+      localStorage.setItem('heartcity-admin:v1', JSON.stringify({ maxStories: 3, preset: '45', roundMode: 'study' }));
     });
     await page.goto(url);
     await enterGame(page);

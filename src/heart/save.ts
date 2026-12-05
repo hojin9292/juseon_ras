@@ -3,6 +3,7 @@ import { isRecord, lsCommit, lsGet, lsKeys, lsRemove, lsSet, readJson } from '..
 import type { CityState } from '../game/types';
 import { EMOTIONS } from './emotions';
 import { CHAPTERS } from './chapters';
+import { STICKERS } from './play';
 import { getStory } from './stories';
 import { cityKeyFor, currentChapter } from './storyEngine';
 import type { HeartSave } from './types';
@@ -64,6 +65,7 @@ export function validateHeartSave(o: unknown): string | null {
   if (typeof s.playerCode !== 'string' || validateCode(s.playerCode)) return '기록 안의 별명이 올바르지 않아요.';
   if (typeof s.energy !== 'number' || !Number.isFinite(s.energy) || s.energy < 0) return '마음 에너지 값이 올바르지 않아요.';
   if (!Array.isArray(s.rounds) || !Array.isArray(s.unlocked) || !Array.isArray(s.completed)) return '기록의 일부가 빠져 있어요.';
+  if (s.stickers !== undefined && (!Array.isArray(s.stickers) || !s.stickers.every((type) => STICKERS.includes(type)))) return '스티커 기록이 올바르지 않아요.';
   if (![...s.unlocked, ...s.completed].every((id) => typeof id === 'string')) return '이야기 진행 기록이 손상되었어요.';
   if (s.chapter !== undefined && !CHAPTERS.some((c) => c.id === s.chapter)) return '알 수 없는 챕터 기록이 들어 있어요.';
   if (s.chapterIntroSeen !== undefined && (!Array.isArray(s.chapterIntroSeen) || !s.chapterIntroSeen.every((id) => typeof id === 'string'))) return '챕터 소개 기록이 올바르지 않아요.';
@@ -73,7 +75,8 @@ export function validateHeartSave(o: unknown): string | null {
   for (const r of s.rounds) {
     if (!r || typeof r !== 'object') return '라운드 기록이 손상되었어요.';
     if (!getStory(r.storyId)) return `알 수 없는 사연(${String(r.storyId)})이 들어 있어요.`;
-    if (!emotionKeys.includes(r.emotion)) return '감정 기록이 올바르지 않아요.';
+    if ((!r.play || r.emotion !== undefined) && (!r.emotion || !emotionKeys.includes(r.emotion))) return '감정 기록이 올바르지 않아요.';
+    if (r.play !== undefined && r.play !== true) return '놀이 기록이 올바르지 않아요.';
     if (r.hypothesisIdx !== undefined && ![0, 1, 2].includes(r.hypothesisIdx)) return '해석 가설 기록이 올바르지 않습니다.';
     if (r.decisionNote !== undefined && (typeof r.decisionNote !== 'string' || r.decisionNote.length > 360)) return '설계 판단 기록이 올바르지 않습니다.';
     if (typeof r.reflection !== 'string') return '성찰 기록이 올바르지 않아요.';

@@ -4,7 +4,8 @@ import { createStore, useStore } from '../../game/store';
 import type { Building, CityState, Tile } from '../../game/types';
 import type { StudioDraft } from '../artStudio';
 import { exportPlayer, loadHeart, loadHeartCity, persistFreshHeart, persistHeart } from '../save';
-import type { BlueprintId } from '../projects';
+import { BLUEPRINTS, type BlueprintId } from '../projects';
+import { earnedStickers, playLabel } from '../play';
 import { getStory } from '../stories';
 import {
   START_ENERGY,
@@ -21,13 +22,14 @@ import {
   storyTile,
   supplementRound,
 } from '../storyEngine';
-import { chapterMode, engineOptions } from '../teacher';
+import { chapterMode, engineOptions, teacherStore } from '../teacher';
 import type { Emotion, HeartSave, Reaction, RoundDesign, RoundLog } from '../types';
 
 export type Step = 'story' | 'emotion' | 'response' | 'placing' | 'design' | 'reflect' | 'done';
 
 export interface RoundDraft {
   storyId: string;
+  play: boolean;
   step: Step;
   emotion?: Emotion;
   intensity: 1 | 2 | 3 | 4 | 5;
@@ -56,7 +58,7 @@ export interface ProjectDraft {
   studioDraft?: StudioDraft;
 }
 
-export type Panel = null | 'diary' | 'gallery' | 'tutorial' | 'ending' | 'chapters' | 'chapter-intro' | 'projects';
+export type Panel = null | 'diary' | 'gallery' | 'stickers' | 'tutorial' | 'ending' | 'chapters' | 'chapter-intro' | 'projects';
 
 export interface HeartState {
   save: HeartSave | null;
@@ -183,23 +185,24 @@ export function refreshGuide() {
   const story = currentStory();
   const { save } = heartStore.get();
   if (!save) return;
+  const play = teacherStore.get().settings.roundMode === 'play';
   if (!story) {
     gameStore.set({ guide: '이 동네의 이야기를 모두 들었어요. 프로젝트를 이어 하거나 다음 동네로 떠날 수 있어요.' });
     return;
   }
   const minCost = Math.min(...story.responses.map((r) => r.cost));
-  if (save.energy < minCost) {
+  if (!play && save.energy < minCost) {
     gameStore.set({ guide: '마음 에너지가 부족해요. 이전 주민 이야기를 돌아보며 성찰을 더 써 볼까요? (📔 마음 일기장)' });
     return;
   }
   if (chapterCompletedCount(save, currentChapter(save)) === 1 && !gameStore.get().city?.buildings.some((building) => building.project)) {
-    gameStore.set({ guide: '첫 번째 주민 의뢰가 열렸어요. 상단의 동네 프로젝트에서 살펴볼 수 있어요.' });
+    gameStore.set({ guide: play ? '새로 꾸밀 곳이 열렸어요. 위에 있는 동네 꾸미기를 눌러요.' : '첫 번째 주민 의뢰가 열렸어요. 상단의 동네 프로젝트에서 살펴볼 수 있어요.' });
     return;
   }
   gameStore.set({
     guide: story.final
-      ? '챕터의 마지막 과제는 나를 위한 공간이에요. 지도에서 이야기를 열어 보세요.'
-      : `${story.resident.title}의 증언이 지도에 표시되어 있습니다.`,
+      ? '이제 내 공간을 만들어요. 지도에서 내 얼굴을 눌러요.'
+      : `지도에서 ${story.resident.title}의 얼굴을 눌러요.`,
   });
 }
 
@@ -208,8 +211,9 @@ export function openRound() {
   const story = currentStory();
   const { round, projectDraft, panel } = heartStore.get();
   if (!story || round || projectDraft || panel) return;
+  const play = teacherStore.get().settings.roundMode === 'play';
   heartStore.set({
-    round: { storyId: story.id, step: 'story', intensity: 3, reactionsDone: false, minimized: false },
+    round: { storyId: story.id, play, step: 'story', intensity: 3, reactionsDone: false, minimized: false },
     previewUnlockId: null,
   });
   focusCamera(storyTile(story, heartStore.get().save!));
@@ -248,15 +252,16 @@ export function setDecision(candidateId: string, decisionNote: string) {
 
 export function chooseResponse(responseId: string) {
   const { round, save } = heartStore.get();
-  if (!round || !save || round.placed) return;
+  if (!round || !save || round.placed || (round.step !== 'response' && !(round.play && round.step === 'story'))) return;
   const story = getStory(round.storyId)!;
   const resp = findResponse(story, responseId);
-  if (!resp || (resp.cost > save.energy && !story.final)) return;
-  if (round.candidateId !== responseId || [...(round.decisionNote ?? "").trim()].length < 16) return;
+  if (!resp) return;
+  if (!round.play && ((resp.cost > save.energy && !story.final)
+      || round.candidateId !== responseId || [...(round.decisionNote ?? '').trim()].length < 16)) return;
   patchRound({ responseId, step: 'placing', minimized: true });
   gameStore.set({
-    placing: { center: storyTile(story, save), radius: 4, buildType: resp.buildType, label: resp.label },
-    guide: '표시된 후보지에서 이용 동선과 주변 시설을 고려해 배치하세요.',
+    placing: { center: storyTile(story, save), radius: 4, buildType: resp.buildType, label: round.play ? playLabel(story, resp) : resp.label },
+    guide: round.play ? null : '표시된 후보지에서 이용 동선과 주변 시설을 고려해 배치하세요.',
   });
   focusCamera(storyTile(story, save));
 }
@@ -284,7 +289,7 @@ export function placeAt(tile: Tile): boolean {
     x: tile.x,
     y: tile.y,
     heart: true,
-    label: resp.label,
+    label: round.play ? playLabel(story, resp) : resp.label,
     art: { target: resp.designTarget, variant: resp.variant },
   };
   gameStore.set({ city: { ...g.city, buildings: [...g.city.buildings, building] }, placing: null, guide: null });
@@ -346,26 +351,32 @@ export function reactionsFinished() {
 }
 
 let fxSeq = 0;
-export function submitReflection(text: string, exportOnly = false): boolean {
+export function saveRound(text = '', exportOnly = false): boolean {
   const { round, save } = heartStore.get();
   const city = gameStore.get().city;
-  if (!round?.reactionsDone || round.step !== 'reflect' || !save || !city || !round.placed || !round.emotion || round.evidenceIdx === undefined) return false;
-  if ([...text.trim()].length < 30) return false;
-  const story = getStory(round.storyId)!;
+  if (!round || round.step !== 'reflect' || !save || !city || !round.placed || !round.responseId) return false;
+  if (!round.play && (!round.reactionsDone || !round.emotion || round.evidenceIdx === undefined || [...text.trim()].length < 30)) return false;
+  const story = getStory(round.storyId);
+  const response = story && findResponse(story, round.responseId);
+  if (!story || !response) return false;
   const log: RoundLog = {
     storyId: story.id,
+    play: round.play ? true : undefined,
     emotion: round.emotion,
-    intensity: round.intensity,
+    intensity: round.play ? undefined : round.intensity,
     evidenceIdx: round.evidenceIdx,
     hypothesisIdx: round.hypothesisIdx,
     decisionNote: round.decisionNote?.trim(),
-    responseId: round.responseId!,
+    responseId: response.id,
     placedTile: { x: round.placed.x, y: round.placed.y },
     design: round.design ?? { palette: [], pattern: '', dataUrl: '' },
     reflection: text.trim(),
     createdAt: Date.now(),
   };
-  const next = completeRound(save, log, story);
+  const stickers = earnedStickers(save);
+  const newSticker = !stickers.has(response.buildType);
+  stickers.add(response.buildType);
+  const next = completeRound({ ...save, stickers: [...stickers] }, log, story);
   if (exportOnly) {
     exportPlayer(next, city);
     return true;
@@ -378,10 +389,13 @@ export function submitReflection(text: string, exportOnly = false): boolean {
     round: null,
     previewUnlockId: null,
     savedAt: Date.now(),
-    energyFx: { id: fxSeq, amount: reflectionBonus(text) },
+    energyFx: round.play ? null : { id: fxSeq, amount: reflectionBonus(text) },
     panel: story.final ? 'ending' : null,
   });
   if (res.warn) showToast('⚠️ 저장 공간이 거의 찼어요(4MB). 기록 파일로 저장해 두세요.');
+  else if (round.play) showToast(newSticker
+    ? `⭐ ${BLUEPRINTS[response.buildType].name} 스티커를 얻었어요!`
+    : `🎉 ${playLabel(story, response)} 완성!`);
   focusCamera(null);
   if (!story.final) refreshGuide();
   else gameStore.set({ guide: null });
@@ -420,6 +434,7 @@ export function restartChapter() {
   const next: HeartSave = {
     ...save,
     energy: START_ENERGY,
+    stickers: [...earnedStickers(save)],
     rounds: save.rounds.filter((r) => !inChapter(r.storyId)),
     completed: save.completed.filter((id) => !inChapter(id)),
     unlocked: save.unlocked.filter((id) => !inChapter(id)),
@@ -437,7 +452,7 @@ export function restartChapter() {
 export function displayEnergy(s: HeartState): number {
   if (!s.save) return 0;
   const r = s.round;
-  if (r?.placed && r.responseId) {
+  if (r?.placed && r.responseId && !r.play) {
     const resp = findResponse(getStory(r.storyId)!, r.responseId);
     return Math.max(0, s.save.energy - (resp?.cost ?? 0));
   }

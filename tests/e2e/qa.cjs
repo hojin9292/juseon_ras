@@ -1,5 +1,5 @@
 // 마음 도시 QA 시나리오 (기획서 10-2) + 교사 모드·가져오기·터치
-const { choosePlan, generateArtwork, review } = require('./studio.cjs');
+const { choosePlan, generateArtwork, review, useStudyMode } = require('./studio.cjs');
 const { chromium } = require('playwright');
 const fs = require('fs');
 const URL = process.env.URL || 'http://localhost:4173/';
@@ -15,6 +15,7 @@ async function newPage(browser, vp = { width: 1366, height: 650 }) {
   const ctx = await browser.newContext({ viewport: vp, acceptDownloads: true, hasTouch: true });
   lastCtx = ctx;
   const page = await ctx.newPage();
+  await useStudyMode(page);
   page._errors = []; page._ext = [];
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) page._errors.push(m.text()); });
   page.on('pageerror', (e) => page._errors.push(e.message));

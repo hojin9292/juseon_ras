@@ -1,6 +1,9 @@
 import { Modal } from '../../ui/Modal';
 import { getStory } from '../stories';
-import { closeRound, useHeart, type Step } from '../hooks/useHeartStore';
+import { closeRound, finishDesign, useHeart, type Step } from '../hooks/useHeartStore';
+import { playLabel } from '../play';
+import { findResponse } from '../storyEngine';
+import { PlayDecorate, PlayRequest } from './PlayRound';
 import { DesignStep } from './steps/DesignStep';
 import { EmotionStep } from './steps/EmotionStep';
 import { ReflectStep } from './steps/ReflectStep';
@@ -17,6 +20,24 @@ export function RoundModal() {
   if (!round || !save || round.minimized || round.step === 'placing' || round.step === 'done') return null;
   const story = getStory(round.storyId);
   if (!story) return null;
+  if (round.play) {
+    const response = round.responseId ? findResponse(story, round.responseId) : undefined;
+    if (round.step === 'design' && response) {
+      return (
+        <Modal title={`${playLabel(story, response)} 꾸미기`}>
+          <PlayDecorate blueprint={response.buildType} onDone={finishDesign} />
+        </Modal>
+      );
+    }
+    if (round.step === 'story' || round.step === 'response') {
+      return (
+        <Modal title={story.resident.title} onClose={closeRound}>
+          <PlayRequest story={story} />
+        </Modal>
+      );
+    }
+    return null;
+  }
   const n = STEP_NO[round.step];
   const dots = (
     <div className="step-dots" aria-label={`${n}/5 단계 · ${STEP_NAME[n]}`}>

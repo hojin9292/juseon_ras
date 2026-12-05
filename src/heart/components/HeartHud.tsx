@@ -7,6 +7,7 @@ import { chapterCompletedCount, currentChapter, expectedTotal, getWeather } from
 import { engineOptions, useTeacherSettings } from '../teacher';
 import { displayEnergy, leaveHeart, openPanel, useHeart } from '../hooks/useHeartStore';
 import { openProjects } from '../hooks/projectActions';
+import { earnedStickers, STICKERS } from '../play';
 
 /** 마음 도시 HUD: 에너지·들어 준 이야기·라운드·마음 날씨 + 일기장·갤러리 */
 export function HeartHud() {
@@ -16,7 +17,7 @@ export function HeartHud() {
   const savedAt = useHeart((s) => s.savedAt);
   const fx = useHeart((s) => s.energyFx);
   const reduced = useGameState((s) => s.reducedMotion);
-  useTeacherSettings(); // 설정 변경 시 다시 그리기
+  const play = useTeacherSettings().roundMode === 'play';
   const [showSaved, setShowSaved] = useState(false);
   const [fxVisible, setFxVisible] = useState(false);
 
@@ -53,8 +54,9 @@ export function HeartHud() {
   const chapter = getChapter(currentChapter(save));
   const heard = chapterCompletedCount(save, chapter.id);
   const round = Math.min(heard + 1, total);
+  const stickerCount = play ? earnedStickers(save).size : 0;
   return (
-    <header className="hud hud-heart" aria-label="마음 도시 현황">
+    <header className={`hud hud-heart${play ? ' play-hud' : ''}`} aria-label="마음 도시 현황">
       <div className="hud-stats">
         <button
           className={`stat chapter-chip theme-${chapter.id}`}
@@ -67,29 +69,34 @@ export function HeartHud() {
             {chapter.no}. <span className="hide-sm">{chapter.title}</span>
           </b>
         </button>
-        <div className="stat-wrap">
+        {!play && <div className="stat-wrap">
           <Stat icon="💗" label="마음 에너지" value={String(energy)} />
           {fxVisible && fx && (
             <span className={`energy-fx ${reduced ? '' : 'animate'}`} aria-live="polite">
               +{fx.amount} 💗
             </span>
           )}
-        </div>
+        </div>}
         <div className="stat-wrap" title="고른 응답에 따라 새로운 이야기가 열리면 전체 수가 늘어나요.">
-          <Stat icon="📖" label="들어 준 이야기" value={`${heard} / ${total}`} />
+          <Stat icon={play ? '👋' : '📖'} label={play ? '만난 이웃' : '들어 준 이야기'} value={`${heard} / ${total}`} />
           {storyFx && (
             <span className={`energy-fx story-fx ${reduced ? '' : 'animate'}`} role="status">
               새 이야기 +1
             </span>
           )}
         </div>
-        <Stat icon="📅" label="라운드" value={String(round)} />
-        <div className="stat weather" title="도시 마음 날씨">
+        {play ? (
+          <button className="stat chapter-chip" onClick={() => openPanel('stickers')} disabled={sessionActive}
+            aria-label={`마을 스티커 ${stickerCount}개, 전체 ${STICKERS.length}개`}>
+            <span aria-hidden="true">⭐</span><b>{stickerCount} / {STICKERS.length}</b>
+          </button>
+        ) : <Stat icon="📅" label="라운드" value={String(round)} />}
+        {!play && <div className="stat weather" title="도시 마음 날씨">
           <span className="sr-only">도시 마음 날씨</span>
           <span key={weather.key} className={`weather-inner ${reduced ? '' : 'fade'}`}>
             <span aria-hidden="true">{weather.icon}</span> <b>{weather.label}</b>
           </span>
-        </div>
+        </div>}
         {showSaved && (
           <span className="saved-flash" role="status">
             저장됨 ✓
@@ -98,10 +105,10 @@ export function HeartHud() {
       </div>
       <div className="hud-actions">
         <button className="btn project-hud-button" onClick={() => openProjects()} disabled={sessionActive}>
-          <span aria-hidden="true">◇</span> 동네 프로젝트
+          <span aria-hidden="true">◇</span> {play ? '동네 꾸미기' : '동네 프로젝트'}
         </button>
-        <button className="btn btn-ghost" aria-label="마음 일기장" onClick={() => openPanel('diary')} disabled={sessionActive}>
-          📔 <span className="hide-sm">마음 일기장</span>
+        <button className="btn btn-ghost" aria-label={play ? '내 기록' : '마음 일기장'} onClick={() => openPanel('diary')} disabled={sessionActive}>
+          📔 <span className="hide-sm">{play ? '내 기록' : '마음 일기장'}</span>
         </button>
         <button className="btn btn-ghost" aria-label="갤러리" onClick={() => openPanel('gallery')} disabled={sessionActive}>
           🖼️ <span className="hide-sm">갤러리</span>
