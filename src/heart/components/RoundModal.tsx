@@ -1,9 +1,10 @@
 import { Modal } from '../../ui/Modal';
 import { getStory } from '../stories';
-import { closeRound, finishDesign, useHeart, type Step } from '../hooks/useHeartStore';
+import { closeRound, finishDesign, setStudioDraft, useHeart, type Step } from '../hooks/useHeartStore';
 import { playLabel } from '../play';
 import { findResponse } from '../storyEngine';
-import { PlayDecorate, PlayRequest } from './PlayRound';
+import { DesignEditor } from './DesignEditor';
+import { PlayRequest } from './PlayRound';
 import { DesignStep } from './steps/DesignStep';
 import { EmotionStep } from './steps/EmotionStep';
 import { ReflectStep } from './steps/ReflectStep';
@@ -24,8 +25,8 @@ export function RoundModal() {
     const response = round.responseId ? findResponse(story, round.responseId) : undefined;
     if (round.step === 'design' && response) {
       return (
-        <Modal title={`${playLabel(story, response)} 꾸미기`}>
-          <PlayDecorate blueprint={response.buildType} onDone={finishDesign} />
+        <Modal title={`${playLabel(story, response)} 꾸미기`} size="lg">
+          <DesignEditor play target={response.designTarget} initial={round.studioDraft} onChange={setStudioDraft} onDone={finishDesign} />
         </Modal>
       );
     }

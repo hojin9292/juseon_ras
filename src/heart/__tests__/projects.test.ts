@@ -7,9 +7,9 @@ import { chapterStories, finalStoryOf } from '../stories';
 import { newHeartSave } from '../storyEngine';
 
 describe('동네 프로젝트', () => {
-  it('네 동네에서 모든 시설을 순서대로 배치해 자유 설계를 열 수 있다', () => {
-    expect(new Set(PROJECTS.map(({ id }) => id)).size).toBe(12);
-    expect(PROJECTS.reduce((sum, project) => sum + project.steps.length, 0)).toBe(28);
+  it('열 동네에서 모든 시설을 순서대로 배치해 자유 설계를 열 수 있다', () => {
+    expect(new Set(PROJECTS.map(({ id }) => id)).size).toBe(30);
+    expect(PROJECTS.reduce((sum, project) => sum + project.steps.length, 0)).toBe(70);
     for (const chapter of CHAPTERS) {
       const city = createCity(chapter.id);
       const save = newHeartSave('동네별명');

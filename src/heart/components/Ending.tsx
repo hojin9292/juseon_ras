@@ -41,7 +41,7 @@ export function EndingCard() {
           <br />
           <small>
             들어 준 이야기 <b>{rounds.length}개</b>
-            {everything && <> · 네 동네에서 만난 이웃 <b>{save.rounds.length}명</b></>}
+            {everything && <> · 열 동네에서 만난 이웃 <b>{save.rounds.length}명</b></>}
           </small>
         </p>
         {play ? (
@@ -61,7 +61,7 @@ export function EndingCard() {
         </ul>
         {!play && mine?.reflection && <p className="ending-quote">“{mine.reflection}”</p>}
         {everything && (
-          <ol className="ending-journey" aria-label="네 동네의 여정">
+          <ol className="ending-journey" aria-label="열 동네의 여정">
             {CHAPTERS.map((c) => (
               <li key={c.id}>{c.icon} {c.title}</li>
             ))}

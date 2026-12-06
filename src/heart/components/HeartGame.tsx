@@ -9,11 +9,13 @@ import { RESIDENTS, THANKS } from '../residents';
 import { ResidentPortrait } from './ResidentPortrait';
 import { STORIES, getStory } from '../stories';
 import { currentChapter, getNextStory, storyTile } from '../storyEngine';
+import { getChapter } from '../chapters';
 import { engineOptions, useTeacherSettings } from '../teacher';
 import type { HeartSave, Reaction } from '../types';
 import { selectProjectTile } from '../hooks/projectActions';
 import {
   cancelPlacing,
+  collectChapterStar,
   draftReactions,
   openPanel,
   openRound,
@@ -146,6 +148,12 @@ export function HeartGame() {
   if (story && !ending) characters.set(story.resident.avatar, {
     id: story.resident.avatar, tile: storyTile(story, save), active: !round && !projectActive,
   });
+  if (play && !round && !panel && !projectActive && !save.foundStars?.includes(chapterId)) {
+    overlays.push({
+      id: 'chapter-star', tile: getChapter(chapterId).star, dy: 0,
+      node: <button type="button" className="chapter-star" aria-label="숨은 별 조각 줍기" onClick={collectChapterStar}>✦</button>,
+    });
+  }
   if (story && !round && !ending && !projectActive) {
     overlays.push({
       id: `marker-${story.id}`,

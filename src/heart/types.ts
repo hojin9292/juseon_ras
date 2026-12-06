@@ -40,7 +40,7 @@ export interface StoryResponse {
 
 export interface Story {
   id: string;
-  /** 챕터 id (C1~C4) */
+  /** 챕터 id */
   chapter: string;
   /** 챕터 안에서의 순서 */
   order: number;
@@ -91,6 +91,7 @@ export interface HeartSave {
   unlocked: string[]; // 열린 사연 id
   completed: string[];
   stickers?: BuildType[];
+  foundStars?: string[];
   cityStateRef: string; // 도시 세이브 키 참조
   tutorialSeen?: boolean;
   /** 엔딩을 본 적 있는지 */

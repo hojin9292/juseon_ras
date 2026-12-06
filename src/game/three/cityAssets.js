@@ -450,10 +450,64 @@ const defaultTints = {
   deck: ['#c18c60','#658477','#e8d6a9'],
 };
 
+function drawLandmark(root, type) {
+  switch (type) {
+    case 'camp-tent': {
+      soft(root, '#b59164', 0, .06, 0, 1.47, .12, 1.52, .05);
+      const tent = new T.Mesh(new T.CylinderGeometry(.79, .79, 1.32, 3), paint('#e4a255'));
+      tent.rotation.x = Math.PI / 2;
+      tent.position.y = .5;
+      tent.castShadow = true;
+      root.add(tent);
+      const door = new T.Mesh(new T.CircleGeometry(.46, 3), paint('#845135'));
+      door.position.set(0, .35, .664);
+      root.add(door);
+      for (const side of [-1, 1]) between(root, '#e5d4b8', [0, 1.18, .56], [side * .83, .09, .76], .021);
+      return true;
+    }
+    case 'greenhouse': {
+      soft(root, '#ccb997', 0, .08, 0, 1.75, .16, 1.50, .04);
+      soft(root, '#8fc8b5', 0, .51, 0, 1.40, .78, 1.26, .06);
+      oval(root, '#a5d1bf', 0, .85, 0, 1.41, .72, 1.30);
+      for (const z of [-.53, 0, .53]) {
+        between(root, '#e9dcba', [-.72, .48, z], [0, 1.23, z], .035);
+        between(root, '#e9dcba', [0, 1.23, z], [.72, .48, z], .035);
+      }
+      soft(root, '#597b6b', 0, .37, .65, .38, .55, .07, .02);
+      for (const x of [-.58, .58]) shrub(root, x, .67, .31, true, x < 0 ? 6 : 7);
+      return true;
+    }
+    case 'train': {
+      soft(root, '#504944', 0, .21, 0, 1.78, .21, .84, .03);
+      soft(root, '#c96c39', 0, .67, 0, 1.75, .71, .91, .10);
+      soft(root, '#ffe2a6', 0, .9, 0, 1.78, .25, .94, .09);
+      soft(root, '#625152', 0, 1.05, 0, 1.83, .15, 1, .06);
+      for (const x of [-.57, 0, .57]) windowUnit(root, x, .78, .48, .25, .27, '#604a40');
+      for (const x of [-.60, .60]) oval(root, '#342f30', x, .23, .41, .26, .26, .18);
+      return true;
+    }
+    case 'observatory': {
+      rod(root, '#cdc0bd', 0, .44, 0, .72, .86, .88, 24);
+      oval(root, '#656f9d', 0, .84, 0, 1.47, 1.19, 1.47);
+      const scope = group(root, .16, 1.19, .12);
+      scope.rotation.z = -Math.PI / 4;
+      rod(scope, '#bfa567', 0, .26, 0, .16, .15, .68);
+      rod(scope, '#dab277', 0, .61, 0, .22, .21, .11);
+      rod(scope, '#35536a', 0, .68, 0, .16, .16, .04);
+      soft(root, '#614f66', 0, .28, .775, .32, .51, .06, .025);
+      for (const x of [-.46, .46]) windowUnit(root, x, .46, .65, .18, .23, '#937764');
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
 export function cityBuilding(parent, buildingData, city, textures, onTextureReady) {
   const { x, y, type, art } = buildingData;
   const [wx, wz] = center({x,y}, city);
   const root = group(parent, wx, 0, wz);
+  if (drawLandmark(root, type)) return root;
   if (type === 'school') {
     const shell = group(root);
     shell.scale.setScalar(.58);

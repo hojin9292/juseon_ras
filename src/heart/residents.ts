@@ -1,7 +1,9 @@
 import type { Resident } from './types';
+import { EXPANSION_RESIDENTS, EXPANSION_THANKS } from './expansion';
 
 /** 사연 주인공이 아닌 주민까지 포함한 주민 목록 (모두 역할명) */
 export const RESIDENTS: Record<string, Resident> = {
+  ...EXPANSION_RESIDENTS,
   grandma: { id: 'grandma', title: '강변 할머니', age: '70대', avatar: 'grandma' },
   shopkeeper: { id: 'shopkeeper', title: '1층 가게 주인', age: '40대', avatar: 'shopkeeper' },
   student: { id: 'student', title: '전학 온 중학생', age: '14세', avatar: 'student' },
@@ -45,6 +47,7 @@ export function residentTitle(residentId: string): string {
 
 /** 엔딩에서 각 주민이 건네는 감사 인사 */
 export const THANKS: Record<string, string> = {
+  ...EXPANSION_THANKS,
   grandma: '내 이야기를 끝까지 들어 줘서 고맙구나.',
   shopkeeper: '물어봐 줘서 고마워요. 그게 시작이었어요.',
   student: '덕분에 이 동네가 조금 덜 낯설어졌어요.',

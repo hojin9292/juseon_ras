@@ -21,6 +21,10 @@ export const BASE_BUILDINGS: Record<string, BaseBuildingDef> = {
   park: { key: 'park', name: '공원', emoji: '🌳', color: '#95D5B2', roof: '#2D6A4F', height: 0.1 },
   'stairs-park': { key: 'stairs-park', name: '모두의 공원(계단 입구)', emoji: '🏞️', color: '#B7E4C7', roof: '#40916C', height: 0.15 },
   'dark-alley': { key: 'dark-alley', name: '어두운 골목', emoji: '🌑', color: '#5A5A6E', roof: '#3A3A4A', height: 0.05 },
+  'camp-tent': { key: 'camp-tent', name: '캠핑 텐트', emoji: '⛺', color: '#F3CF93', roof: '#C2763D', height: 0.48 },
+  greenhouse: { key: 'greenhouse', name: '온실', emoji: '🌷', color: '#CFE5D9', roof: '#77AC91', height: 0.77 },
+  train: { key: 'train', name: '무지개 기차', emoji: '🚂', color: '#EDAD73', roof: '#B9503B', height: 0.55 },
+  observatory: { key: 'observatory', name: '천문대', emoji: '🔭', color: '#DBCBC6', roof: '#6577A7', height: 0.92 },
 };
 
 // 마음 도시 모드 buildType 기본 외형 (heart/types.ts의 BuildType과 키를 맞춘다)

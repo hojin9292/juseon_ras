@@ -36,6 +36,16 @@
 .studio-text input { flex: 1; min-width: 0; }
 .studio input[type=range] { accent-color: #3c6957; }
 .studio-footer .btn { flex: none; }
+.studio-play { padding: 12px; gap: 8px; background: #f8f5ec; }
+.studio-play .studio-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.studio-play .studio-button { min-height: 44px; padding: 5px 9px; font-size: 14px; border-radius: 9px; touch-action: manipulation; }
+.studio-play .studio-swatches { gap: 3px; padding-block: 0 8px; }
+.studio-play .studio-swatches .studio-button { width: 44px; padding: 6px; }
+.studio-swatches .studio-button span { width: 24px; height: 24px; border: 1px solid #2225; border-radius: 50%; }
+.studio-play .stamp-tool { min-width: 44px; font-size: 22px; line-height: 1; }
+.studio-play .studio-board { padding: 9px; }
+.studio-play .studio-footer { flex-direction: row; justify-content: flex-end; }
+.studio-play .studio-footer .btn { min-height: 44px; }
 @media (max-width: 730px) {
   .studio-layout { grid-template-columns: 1fr; }
   .studio-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }

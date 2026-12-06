@@ -142,7 +142,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -168,6 +168,16 @@
 .theme-C2 { background: #fbf1e1; border-color: #ecd8b5; }
 .theme-C3 { background: #e8f3f4; border-color: #c6e0e2; }
 .theme-C4 { background: #eef1f6; border-color: #d3dae6; }
+.theme-C5 { background: #e8f0e2; border-color: #cedfca; }
+.theme-C6 { background: #fff0dd; border-color: #f2dabd; }
+.theme-C7 { background: #e1f1eb; border-color: #bbdbd0; }
+.theme-C8 { background: #f9edf1; border-color: #ead0da; }
+.theme-C9 { background: #f7ece1; border-color: #e9d0b9; }
+.theme-C10 { background: #eeebf9; border-color: #dad2ee; }
+
+@media (min-width: 721px) and (max-width: 1000px) {
+  .chapter-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 
 @media (max-width: 720px) {
   .menu-shell { width: calc(100% - 32px); }

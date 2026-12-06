@@ -1,6 +1,6 @@
 export type ArtSurface = 'wall' | 'mural' | 'sign' | 'none';
 export type Motif = 'contours' | 'print' | 'tiles';
-export type Tool = 'pen' | 'marker' | 'eraser' | 'line' | 'ellipse' | 'text';
+export type Tool = 'pen' | 'marker' | 'eraser' | 'line' | 'ellipse' | 'text' | 'stamp';
 export type Point = { x: number; y: number };
 export type Colors = [string, string, string];
 
@@ -149,7 +149,12 @@ function drawMark(ctx: CanvasRenderingContext2D, mark: Mark, w: number, h: numbe
   ctx.lineWidth = mark.width * (mark.tool === 'marker' ? 2.3 : 1);
   ctx.lineCap = ctx.lineJoin = 'round';
 
-  if (mark.tool === 'text') {
+  if (mark.tool === 'stamp') {
+    ctx.font = `700 ${mark.width}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(mark.text ?? '', x, y);
+  } else if (mark.tool === 'text') {
     ctx.font = `700 ${Math.max(20, mark.width * 2.1)}px sans-serif`;
     ctx.textBaseline = 'top';
     ctx.fillText(mark.text ?? '', x, y, Math.max(1, w - x));

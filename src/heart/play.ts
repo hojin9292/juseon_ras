@@ -1,7 +1,9 @@
 import type { BuildType, HeartSave, Story, StoryResponse } from './types';
 import { getStory } from './stories';
+import { EXPANSION_PLAY } from './expansion';
 
 export const PLAY_STORIES: Record<string, { line: string; choices: [string, string, string] }> = {
+  ...EXPANSION_PLAY,
   S01: { line: '강가에서 냄새가 나요. 다시 산책하고 싶어요.', choices: ['나무길', '강변 벽화', '추억 쉼터'] },
   S02: { line: '벽화는 좋아요. 가게 앞도 깨끗하고 조용하면 좋겠어요.', choices: ['조용히 보기 안내판', '이야기 마당', '쓰레기 모으는 곳'] },
   S03: { line: '이사 온 지 얼마 안 됐어요. 같이 놀 친구가 있었으면 좋겠어요.', choices: ['친구 벤치', '함께 그리는 벽', '농구장'] },

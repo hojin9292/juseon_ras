@@ -13,7 +13,6 @@ import { BLUEPRINTS, canFreeDesign, districtProjects, PROJECT_BY_ID, projectStat
 import { RESIDENTS } from '../residents';
 import { currentChapter } from '../storyEngine';
 import { DesignEditor } from './DesignEditor';
-import { PlayDecorate } from './PlayRound';
 import { useTeacherSettings } from '../teacher';
 import { ResidentPortrait } from './ResidentPortrait';
 import './projects.css';
@@ -194,17 +193,15 @@ export function ProjectStudio() {
   const blueprint = BLUEPRINTS[draft.blueprint];
   const project = PROJECT_BY_ID.get(draft.projectId);
   return (
-    <Modal title={`${blueprint.name} 꾸미기`} size={play ? 'md' : 'xl'} className="project-studio-modal" onClose={returnToProjectMap}>
+    <Modal title={`${blueprint.name} 꾸미기`} size={play ? 'lg' : 'xl'} className="project-studio-modal" onClose={returnToProjectMap}>
       <div className="project-studio-tools">
         <span>{project?.title ?? '자유 설계'}{!play && ` · ${draft.tile.y + 1}행 ${draft.tile.x + 1}열`}</span>
         <button className="btn btn-ghost" onClick={returnToProjectMap}>위치 다시 고르기</button>
         {!play && <button className="btn btn-secondary" onClick={() => installProject()}>기본 외형으로 설치</button>}
         {draft.error && <p className="error" role="alert">{draft.error}</p>}
       </div>
-      {play ? <PlayDecorate blueprint={draft.blueprint} onDone={installProject} /> : (
-        <DesignEditor target={blueprint.target} brief={blueprint.detail} initial={draft.studioDraft}
-          onChange={setProjectStudioDraft} onDone={installProject} />
-      )}
+      <DesignEditor play={play} target={blueprint.target} brief={blueprint.detail} initial={draft.studioDraft}
+        onChange={setProjectStudioDraft} onDone={installProject} />
     </Modal>
   );
 }

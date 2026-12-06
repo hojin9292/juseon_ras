@@ -58,13 +58,13 @@ describe('챕터 데이터', () => {
     expect(expectedTotal(finished, { maxStories: 7 })).toBe(5);
   });
 
-  it('챕터 4개, 각 챕터에 마지막 사연 1개와 잠긴 사연 1개', () => {
-    expect(CHAPTERS.map((c) => c.id)).toEqual(['C1', 'C2', 'C3', 'C4']);
+  it('챕터 10개, 각 챕터에 마지막 사연과 잠긴 사연이 있다', () => {
+    expect(CHAPTERS.map((c) => c.id)).toEqual(Array.from({ length: 10 }, (_, i) => `C${i + 1}`));
     for (const c of CHAPTERS) {
       const list = chapterStories(c.id);
       expect(list.filter((s) => s.final)).toHaveLength(1);
       expect(list.filter((s) => s.locked).length).toBeGreaterThanOrEqual(1);
-      expect(list.length).toBeGreaterThanOrEqual(7);
+      expect(list.length).toBeGreaterThanOrEqual(5);
     }
   });
 
@@ -100,6 +100,7 @@ describe('챕터 데이터', () => {
     for (const c of CHAPTERS) {
       const city = createCity(c.id);
       expect(city.theme).toBeTruthy();
+      expect(canBuild(city, c.star.x, c.star.y), `${c.id} 별 조각`).toBe(true);
       for (const s of chapterStories(c.id)) {
         if (s.tileHint === 'auto') continue;
         // 챕터 1은 기존 설계(주민이 집 앞에 서 있음)를 유지한다
@@ -152,18 +153,20 @@ describe('챕터 진행', () => {
     expect(who).toBe('diver');
   });
 
-  it('네 챕터를 모두 끝까지 진행할 수 있다', () => {
+  it('열 챕터를 순서대로 끝까지 진행할 수 있다', () => {
     let save = newHeartSave('A');
     for (const c of CHAPTERS) {
+      expect(isChapterOpen(save, c.id), c.id).toBe(true);
       save = playChapter(switchChapter(save, c.id));
       expect(isChapterDone(save, c.id), c.id).toBe(true);
     }
-    expect(save.rounds.length).toBeGreaterThanOrEqual(24);
+    expect(save.rounds.length).toBeGreaterThanOrEqual(54);
   });
 
   it('도시 저장 키: 챕터 1은 구버전 키 그대로, 나머지는 챕터별', () => {
     expect(cityKeyFor('하늘', 'C1')).toBe('heartcity:v1:하늘:city');
     expect(cityKeyFor('하늘', 'C3')).toBe('heartcity:v1:하늘:city:C3');
+    expect(cityKeyFor('하늘', 'C10')).toBe('heartcity:v1:하늘:city:C10');
   });
 });
 

@@ -3,9 +3,9 @@ import { Stat } from '../../ui/Stat';
 import { setReducedMotion } from '../../game/gameStore';
 import { useGameState } from '../../game/useGame';
 import { getChapter } from '../chapters';
-import { chapterCompletedCount, currentChapter, expectedTotal, getWeather } from '../storyEngine';
+import { chapterCompletedCount, currentChapter, expectedTotal, getWeather, isChapterDone, nextChapterId } from '../storyEngine';
 import { engineOptions, useTeacherSettings } from '../teacher';
-import { displayEnergy, leaveHeart, openPanel, useHeart } from '../hooks/useHeartStore';
+import { displayEnergy, goChapter, leaveHeart, openPanel, useHeart } from '../hooks/useHeartStore';
 import { openProjects } from '../hooks/projectActions';
 import { earnedStickers, STICKERS } from '../play';
 
@@ -55,6 +55,7 @@ export function HeartHud() {
   const heard = chapterCompletedCount(save, chapter.id);
   const round = Math.min(heard + 1, total);
   const stickerCount = play ? earnedStickers(save).size : 0;
+  const next = play && isChapterDone(save, chapter.id) ? nextChapterId(chapter.id) : null;
   return (
     <header className={`hud hud-heart${play ? ' play-hud' : ''}`} aria-label="마음 도시 현황">
       <div className="hud-stats">
@@ -77,14 +78,16 @@ export function HeartHud() {
             </span>
           )}
         </div>}
-        <div className="stat-wrap" title="고른 응답에 따라 새로운 이야기가 열리면 전체 수가 늘어나요.">
+        {next ? <button className="stat chapter-chip" onClick={() => goChapter(next)} disabled={sessionActive}>
+          <span aria-hidden="true">➡</span><b>다음 동네</b>
+        </button> : <div className="stat-wrap" title="고른 응답에 따라 새로운 이야기가 열리면 전체 수가 늘어나요.">
           <Stat icon={play ? '👋' : '📖'} label={play ? '만난 이웃' : '들어 준 이야기'} value={`${heard} / ${total}`} />
           {storyFx && (
             <span className={`energy-fx story-fx ${reduced ? '' : 'animate'}`} role="status">
               새 이야기 +1
             </span>
           )}
-        </div>
+        </div>}
         {play ? (
           <button className="stat chapter-chip" onClick={() => openPanel('stickers')} disabled={sessionActive}
             aria-label={`마을 스티커 ${stickerCount}개, 전체 ${STICKERS.length}개`}>

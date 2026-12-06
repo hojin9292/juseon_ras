@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { Modal } from '../../ui/Modal';
-import { PALETTES, renderBase, type Composition, type Colors } from '../artStudio';
 import { BLUEPRINT_ART } from '../blueprintArt';
+import { CHAPTERS } from '../chapters';
 import { chooseResponse, useHeart } from '../hooks/useHeartStore';
 import { earnedStickers, PLAY_STORIES, playLabel, STICKERS } from '../play';
-import { BLUEPRINTS, type BlueprintId } from '../projects';
-import type { RoundDesign, Story } from '../types';
+import { BLUEPRINTS } from '../projects';
+import type { Story } from '../types';
 import { ResidentPortrait } from './ResidentPortrait';
 import { SpeakButton } from './steps/StoryStep';
 import './play.css';
@@ -33,48 +33,6 @@ export function PlayRequest({ story }: { story: Story }) {
   );
 }
 
-const LOOKS: { name: string; colors: Colors; composition: Composition }[] = [
-  { name: '초록 물결', colors: PALETTES[0].colors, composition: { motif: 'contours', seed: 47, density: 2 } },
-  { name: '노을 마을', colors: PALETTES[1].colors, composition: { motif: 'print', seed: 109, density: 3 } },
-  { name: '별빛 타일', colors: PALETTES[2].colors, composition: { motif: 'tiles', seed: 21, density: 2 } },
-];
-
-function LookPreview({ look }: { look: (typeof LOOKS)[number] }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { if (ref.current) renderBase(ref.current, look.colors, look.composition); }, [look]);
-  return <canvas ref={ref} width="180" height="110" aria-hidden="true" />;
-}
-
-export function PlayDecorate({ blueprint, onDone }: { blueprint: BlueprintId; onDone: (design: RoundDesign) => void }) {
-  const [selected, setSelected] = useState(0);
-  function finish() {
-    const look = LOOKS[selected];
-    const canvas = document.createElement('canvas');
-    canvas.width = 480;
-    canvas.height = 300;
-    renderBase(canvas, look.colors, look.composition);
-    onDone({ palette: look.colors, pattern: `studio:play:${selected}`, dataUrl: canvas.toDataURL('image/webp', .8) });
-  }
-  return (
-    <div className="play-decorate">
-      <img className="play-decorate-object" src={BLUEPRINT_ART[blueprint]} width="192" height="192" alt={BLUEPRINTS[blueprint].name} />
-      <fieldset className="play-choice-grid">
-        <legend>마음에 드는 무늬를 골라요</legend>
-        {LOOKS.map((look, i) => (
-          <button key={look.name} className="play-choice play-look" aria-pressed={selected === i} onClick={() => setSelected(i)}>
-            <LookPreview look={look} />
-            <strong>{look.name}</strong>
-          </button>
-        ))}
-      </fieldset>
-      <div className="play-footer">
-        <button className="btn btn-ghost" onClick={() => onDone({ palette: [], pattern: '', dataUrl: '' })}>그대로 둘래요</button>
-        <button className="btn btn-primary" onClick={finish}>이 무늬로 꾸미기</button>
-      </div>
-    </div>
-  );
-}
-
 export function StickerBook({ onClose }: { onClose: () => void }) {
   const save = useHeart((s) => s.save);
   if (!save) return null;
@@ -92,6 +50,18 @@ export function StickerBook({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
+        <section className="star-collection" aria-label="숨은 별 조각">
+          <h3>숨은 별 {save.foundStars?.length ?? 0} / {CHAPTERS.length}개</h3>
+          <ol>
+            {CHAPTERS.map((chapter) => {
+              const found = save.foundStars?.includes(chapter.id);
+              return <li key={chapter.id} className={found ? 'found' : ''} title={chapter.title}>
+                <span aria-hidden="true">{found ? '★' : '☆'}</span>
+                <b>{chapter.no}</b><span className="sr-only">{chapter.title} {found ? '찾았어요' : '아직 못 찾았어요'}</span>
+              </li>;
+            })}
+          </ol>
+        </section>
       </div>
     </Modal>
   );

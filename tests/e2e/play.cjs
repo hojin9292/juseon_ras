@@ -20,7 +20,29 @@ async function finishRound(page, decorate = false) {
     const pattern = studio.getByRole('button', { name: '별빛 타일' });
     await pattern.click();
     assert.equal(await pattern.getAttribute('aria-pressed'), 'true');
-    await studio.getByRole('button', { name: '이 무늬로 꾸미기' }).click();
+    const ink = studio.getByLabel('작품 그리기');
+    const blank = await ink.evaluate((canvas) => canvas.toDataURL());
+    const area = await ink.boundingBox();
+    const touch = await page.context().newCDPSession(page);
+    const points = [.18, .27, .38, .52].map((fraction, index) => ({ x: area.x + area.width * fraction, y: area.y + area.height * (.36 + index * .08) }));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [points[0]] });
+    for (const point of points.slice(1)) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const drawn = await ink.evaluate((canvas) => canvas.toDataURL());
+    assert.notEqual(drawn, blank);
+    const stamp = studio.getByRole('button', { name: '별 도장' });
+    await stamp.tap();
+    assert.equal(await stamp.getAttribute('aria-pressed'), 'true');
+    await studio.getByRole('button', { name: '노랑' }).tap();
+    await ink.tap({ position: { x: area.width * .72, y: area.height * .4 } });
+    const stamped = await ink.evaluate((canvas) => canvas.toDataURL());
+    assert.notEqual(stamped, drawn);
+    await studio.getByRole('button', { name: '되돌리기' }).tap();
+    assert.equal(await ink.evaluate((canvas) => canvas.toDataURL()), drawn);
+    await studio.getByRole('button', { name: '다시 실행' }).tap();
+    assert.equal(await ink.evaluate((canvas) => canvas.toDataURL()), stamped);
+    await page.screenshot({ path: path.join(out, 'play-paint.png') });
+    await studio.getByRole('button', { name: '그림 붙이기' }).tap();
   } else {
     await studio.getByRole('button', { name: '그대로 둘래요' }).click();
   }
@@ -42,10 +64,14 @@ async function run() {
     });
     mkdirSync(out, { recursive: true });
     await page.goto(url);
+    assert.equal(await page.locator('.chapter-card').count(), 10);
     await page.getByRole('button', { name: /마음 도시 시작하기/ }).click();
     await page.getByRole('button', { name: /바로 놀기/ }).tap();
     await page.getByRole('button', { name: '시작하기', exact: true }).tap();
     await page.getByRole('button', { name: /동네 둘러보기/ }).tap();
+    const star = page.getByRole('button', { name: '숨은 별 조각 줍기' });
+    await star.tap();
+    assert.deepEqual((await readRecord(page, saveKey)).foundStars, ['C1']);
     const marker = page.locator('button.story-marker');
     const startingEnergy = (await readRecord(page, saveKey)).energy;
     await marker.tap({ force: true });
@@ -72,6 +98,7 @@ async function run() {
     const book = page.getByRole('dialog', { name: '마을 스티커' });
     assert.equal(await book.locator('.earned').count(), 1);
     assert.equal(await book.locator('.missing').count(), 6);
+    assert(await book.getByText('숨은 별 1 / 10개').isVisible());
     await book.getByRole('button', { name: '닫기' }).tap();
 
     await page.getByRole('button', { name: '동네 꾸미기', exact: true }).tap();
@@ -79,17 +106,27 @@ async function run() {
     await board.getByRole('button', { name: /^나무 마루 / }).tap();
     await page.getByRole('button', { name: '가까운 빈자리', exact: true }).tap();
     const project = page.getByRole('dialog', { name: '나무 마루 꾸미기' });
-    await project.getByRole('button', { name: '그대로 둘래요' }).tap();
+    const projectCanvas = project.getByLabel('작품 그리기');
+    await project.getByRole('button', { name: '하트 도장' }).tap();
+    await projectCanvas.press('Enter');
+    await project.getByRole('button', { name: '위치 다시 고르기' }).tap();
+    await page.getByRole('button', { name: '가까운 빈자리', exact: true }).tap();
+    await project.getByRole('button', { name: '그림 붙이기' }).tap();
     await board.waitFor();
-    assert((await readRecord(page, cityKey)).buildings.some((building) => building.project));
+    assert.match((await readRecord(page, cityKey)).buildings.find((building) => building.project).art.texture, /^data:image\//);
 
     await page.reload();
     await page.getByRole('button', { name: /마음 도시 시작하기/ }).click();
     await page.getByRole('button', { name: /^별빛1/ }).tap();
     await stickerButton.waitFor();
     assert.match(await marker.getAttribute('aria-label'), /가게 주인/);
+    assert.equal(await star.count(), 0);
 
-    for (let chapter = 1; chapter <= 4; chapter += 1) {
+    for (let chapter = 1; chapter <= 10; chapter += 1) {
+      if (chapter === 5) {
+        await star.tap();
+        assert.deepEqual((await readRecord(page, saveKey)).foundStars, ['C1', 'C5']);
+      }
       const count = chapter === 1 ? 2 : 3;
       for (let round = 0; round < count; round += 1) {
         try {
@@ -105,20 +142,29 @@ async function run() {
         await page.getByRole('button', { name: /모은 스티커/ }).tap();
         await book.getByRole('button', { name: '닫기' }).tap();
       }
-      if (chapter < 4) {
-        await page.getByRole('button', { name: /다음 챕터/ }).tap();
+      if (chapter < 10) {
+        if (chapter === 4) {
+          await page.reload();
+          await page.getByRole('button', { name: /마음 도시 시작하기/ }).click();
+          await page.getByRole('button', { name: /^별빛1/ }).tap();
+          await page.getByRole('button', { name: '다음 동네' }).tap();
+        } else await page.getByRole('button', { name: /다음 챕터/ }).tap();
         await page.getByRole('button', { name: /동네 둘러보기/ }).tap();
       }
     }
     const finalSave = await readRecord(page, saveKey);
-    assert.equal(finalSave.rounds.length, 12);
+    assert.equal(finalSave.rounds.length, 30);
+    assert.equal(finalSave.chapter, 'C10');
+    await page.getByRole('heading', { name: /마음 도시가 모두 완성/ }).waitFor();
+    assert.equal(await page.locator('.ending-journey li').count(), 10);
     assert(finalSave.rounds.every(({ play }) => play === true));
-    for (const id of ['S08', 'S16', 'S26', 'S36']) assert(finalSave.completed.includes(id));
+    for (const id of ['S08', 'S16', 'S26', 'S36', 'S505', 'S605', 'S705', 'S805', 'S905', 'S1005']) assert(finalSave.completed.includes(id));
     await page.getByRole('button', { name: /이 챕터 다시 하기/ }).tap();
     await page.getByRole('button', { name: /네, 다시 할래요/ }).tap();
     assert.deepEqual((await readRecord(page, saveKey)).stickers, finalSave.stickers);
+    assert.deepEqual((await readRecord(page, saveKey)).foundStars, finalSave.foundStars);
     assert.deepEqual(errors, []);
-    console.log('기본 놀이: 모바일 시작, 꾸미기, 스티커, 프로젝트, 이어하기, 네 동네 완료');
+    console.log('기본 놀이: 터치 벽화, 도장·되돌리기, 숨은 별, 프로젝트, 이어하기, 열 동네 완료');
   } finally {
     await browser.close();
   }

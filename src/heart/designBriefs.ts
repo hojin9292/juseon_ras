@@ -1,4 +1,6 @@
 import { CHAPTER_BRIEFS } from './designBriefsChapters';
+import { EXPANSION_STORIES } from './expansion';
+import type { BuildType } from './types';
 
 type Reading = { claim: string; verify: string };
 type Tradeoff = { gain: string; cost: string };
@@ -125,4 +127,26 @@ const C1_BRIEFS: Record<string, Brief> = {
 };
 
 /** 모든 챕터의 사연별 분석·설계 자료 */
-export const BRIEFS: Record<string, Brief> = { ...C1_BRIEFS, ...CHAPTER_BRIEFS };
+const FOLLOW_UP: Record<BuildType, string> = {
+  mural: '지나가는 길에서 그림이 얼마나 잘 보이는지 확인해요.',
+  board: '처음 본 친구도 그림만 보고 뜻을 알 수 있는지 살펴봐요.',
+  ramp: '출발점부터 끝까지 턱 없이 이어지는지 살펴봐요.',
+  green: '나무와 풀 사이에 지나갈 자리가 충분한지 살펴봐요.',
+  shelter: '친구가 몰릴 때에도 누구나 앉을 자리가 있는지 확인해요.',
+  play: '서로 다른 방법으로 놀 수 있는지 살펴봐요.',
+  light: '밤에 길을 찾기 쉽고 가까운 창문이 눈부시지 않은지 살펴봐요.',
+};
+
+const EXPANSION_BRIEFS = Object.fromEntries(EXPANSION_STORIES.map((story): [string, Brief] => {
+  const readings = [
+    { claim: '주민이 말한 장소에서 어려움이 시작됩니다.', verify: '주민과 같은 위치에 서서 언제 불편한지 살펴봐요.' },
+    { claim: '장소까지 가는 길에도 바꿀 점이 있습니다.', verify: '가는 길을 따라가면서 길과 표지를 살펴봐요.' },
+    { claim: '함께 이용하는 사람에게도 필요한 변화가 있습니다.', verify: '다른 시간에 이곳을 쓰는 주민과도 이야기해요.' },
+  ] as const;
+  const options = Object.fromEntries(story.responses.map((response) => [response.id, {
+    gain: response.reactions[0].text, cost: FOLLOW_UP[response.buildType],
+  }])) as Brief['options'];
+  return [story.id, { conflict: story.text[0], readings: [...readings], options, review: story.reflectionPrompt }];
+}));
+
+export const BRIEFS: Record<string, Brief> = { ...C1_BRIEFS, ...CHAPTER_BRIEFS, ...EXPANSION_BRIEFS };

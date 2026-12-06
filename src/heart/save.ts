@@ -12,7 +12,7 @@ import type { HeartSave } from './types';
  * 저장 규칙 (서버 전송 없음 · localStorage 전용)
  * - 학생 진행:   heartcity:v1:{playerCode}
  * - 학생 도시:   heartcity:v1:{playerCode}:city        (챕터 1, 구버전과 같은 키)
- *               heartcity:v1:{playerCode}:city:{C2~C4} (챕터 2~4)
+ *               heartcity:v1:{playerCode}:city:{C2~C10} (챕터 2~10)
  * - 학생 목록:   heartcity-index:v1
  */
 export const SAVE_PREFIX = 'heartcity:v1:';
@@ -66,6 +66,8 @@ export function validateHeartSave(o: unknown): string | null {
   if (typeof s.energy !== 'number' || !Number.isFinite(s.energy) || s.energy < 0) return '마음 에너지 값이 올바르지 않아요.';
   if (!Array.isArray(s.rounds) || !Array.isArray(s.unlocked) || !Array.isArray(s.completed)) return '기록의 일부가 빠져 있어요.';
   if (s.stickers !== undefined && (!Array.isArray(s.stickers) || !s.stickers.every((type) => STICKERS.includes(type)))) return '스티커 기록이 올바르지 않아요.';
+  if (s.foundStars !== undefined && (!Array.isArray(s.foundStars) || !s.foundStars.every((id) => CHAPTERS.some((chapter) => chapter.id === id))
+    || new Set(s.foundStars).size !== s.foundStars.length)) return '별 조각 기록이 올바르지 않아요.';
   if (![...s.unlocked, ...s.completed].every((id) => typeof id === 'string')) return '이야기 진행 기록이 손상되었어요.';
   if (s.chapter !== undefined && !CHAPTERS.some((c) => c.id === s.chapter)) return '알 수 없는 챕터 기록이 들어 있어요.';
   if (s.chapterIntroSeen !== undefined && (!Array.isArray(s.chapterIntroSeen) || !s.chapterIntroSeen.every((id) => typeof id === 'string'))) return '챕터 소개 기록이 올바르지 않아요.';

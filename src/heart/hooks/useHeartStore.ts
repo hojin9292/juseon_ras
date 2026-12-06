@@ -181,6 +181,21 @@ export function currentStory() {
   return save ? getNextStory(save, engineOptions()) : null;
 }
 
+export function collectChapterStar() {
+  const { save, round, panel, projectDraft } = heartStore.get();
+  const city = gameStore.get().city;
+  if (!save || !city || round || panel || projectDraft || teacherStore.get().settings.roundMode !== 'play') return;
+  const chapter = currentChapter(save);
+  if (save.foundStars?.includes(chapter)) return;
+  const next = { ...save, foundStars: [...(save.foundStars ?? []), chapter] };
+  if (!saveProgress(next, city).ok) {
+    showToast('별 조각을 저장하지 못했어요. 한 번 더 눌러 주세요.');
+    return;
+  }
+  heartStore.set({ save: next, savedAt: Date.now() });
+  showToast('🌟 숨은 별 조각을 찾았어요!');
+}
+
 export function refreshGuide() {
   const story = currentStory();
   const { save } = heartStore.get();

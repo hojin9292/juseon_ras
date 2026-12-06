@@ -19,15 +19,30 @@ interface History {
   future: Artwork[];
 }
 const HISTORY_LIMIT = 24;
+const PLAY_TOOLS: [Tool, string][] = [['pen', '🖍 크레용'], ['marker', '🖌 물감'], ['eraser', '지우개']];
+const STAMPS = [['별', '★'], ['하트', '♥'], ['꽃', '✿'], ['잎', '❧']] as const;
+const CRAYONS = [['빨강', '#bc324d'], ['주황', '#b2511d'], ['노랑', '#f7bb32'], ['초록', '#267657'], ['파랑', '#2457a6'], ['보라', '#79469a'], ['하양', '#fffdf4']] as const;
+const PLAY_BACKGROUNDS: { name: string; colors: Colors; composition: Composition }[] = [
+  { name: '초록 물결', colors: PALETTES[0].colors, composition: { motif: 'contours', seed: 47, density: 2 } },
+  { name: '노을 마을', colors: PALETTES[1].colors, composition: { motif: 'print', seed: 109, density: 3 } },
+  { name: '별빛 타일', colors: PALETTES[2].colors, composition: { motif: 'tiles', seed: 21, density: 2 } },
+];
 
 const withinCanvas = (n: number) => Math.min(1, Math.max(0, n));
 
+function selectFromTouch(event: PointerEvent<HTMLButtonElement>, select: () => void) {
+  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+  const bounds = event.currentTarget.getBoundingClientRect();
+  if (event.clientX >= bounds.left && event.clientX < bounds.right && event.clientY >= bounds.top && event.clientY < bounds.bottom) select();
+}
+
 export function DesignEditor({
-  target, initial, brief, onChange, onDone,
+  target, initial, brief, play = false, onChange, onDone,
 }: {
   target: ArtSurface;
   initial?: StudioDraft;
-  brief: string;
+  brief?: string;
+  play?: boolean;
   onChange: (draft: StudioDraft) => void;
   onDone: (design: RoundDesign) => void;
 }) {
@@ -39,13 +54,15 @@ export function DesignEditor({
   const [slot, setSlot] = useState(2);
   const [size, setSize] = useState(8);
   const [text, setText] = useState('');
+  const [stamp, setStamp] = useState<string>(STAMPS[0][1]);
+  const [crayon, setCrayon] = useState(4);
   const [keyboardPoint, setKeyboardPoint] = useState<Point | null>(null);
   const base = useRef<HTMLCanvasElement>(null);
   const ink = useRef<HTMLCanvasElement>(null);
   const active = useRef<{ pointer: number; mark: Mark }>();
   const frame = useRef(0);
-  const width = 640;
-  const height = target === 'wall' ? 400 : 320;
+  const width = play ? 512 : 640;
+  const height = target === 'wall' ? Math.round(width * .625) : width / 2;
   const hasArt = artwork.composition !== null || artwork.marks.some(({ tool }) => tool !== 'eraser');
 
   useEffect(() => onChange({ ...artwork, caption }), [artwork, caption, onChange]);
@@ -93,6 +110,7 @@ export function DesignEditor({
   }
 
   function createMark(point: Point): Mark {
+    if (play) return { tool, points: [point], color: CRAYONS[crayon][1], width: tool === 'stamp' ? size * 6 : size * 1.6, text: stamp };
     return { tool, points: [point], color: artwork.colors[slot], width: size, text: text.trim() };
   }
 
@@ -108,7 +126,7 @@ export function DesignEditor({
     if (!draft || draft.pointer !== event.pointerId) return;
     const points = draft.mark.points;
     const point = pointAt(event);
-    if (draft.mark.tool === 'text') return;
+    if (draft.mark.tool === 'text' || draft.mark.tool === 'stamp') return;
     if (draft.mark.tool === 'line' || draft.mark.tool === 'ellipse') points[1] = point;
     else {
       const previous = points[points.length - 1];
@@ -196,19 +214,43 @@ export function DesignEditor({
     commit({ ...artwork, composition: { ...settings, seed } });
   }
 
+  function selectStamp(symbol: string) {
+    setStamp(symbol);
+    setTool('stamp');
+  }
+
+  function selectCrayon(index: number) {
+    setCrayon(index);
+    if (tool === 'eraser') setTool('pen');
+  }
+
   return (
-    <div className="studio step-design">
-      <header className="studio-header">
+    <div className={`studio step-design${play ? ' studio-play' : ''}`}>
+      {!play && <header className="studio-header">
         <div><h3>{SURFACE_NAMES[target]}</h3><p>{brief}</p></div>
         <button type="button" className="studio-button" disabled={!hasArt} onClick={download}>PNG 저장</button>
-      </header>
+      </header>}
       <div className="studio-layout">
         <div className="studio-workspace">
           <div className="studio-toolbar" role="group" aria-label="그리기 도구">
-            {TOOLS.map(([id, label]) => (
-              <button key={id} type="button" className="studio-button" aria-pressed={tool === id} onClick={() => setTool(id)}>{label}</button>
+            {(play ? PLAY_TOOLS : TOOLS).map(([id, label]) => (
+              <button key={id} type="button" className="studio-button" aria-pressed={tool === id} onClick={() => setTool(id)}
+                onPointerUp={play ? (event) => selectFromTouch(event, () => setTool(id)) : undefined}>{label}</button>
+            ))}
+            {play && STAMPS.map(([name, symbol]) => (
+              <button key={name} type="button" className="studio-button stamp-tool" aria-label={`${name} 도장`}
+                aria-pressed={tool === 'stamp' && stamp === symbol} onClick={() => selectStamp(symbol)}
+                onPointerUp={(event) => selectFromTouch(event, () => selectStamp(symbol))}>{symbol}</button>
             ))}
           </div>
+          {play && <div className="studio-toolbar studio-swatches" role="group" aria-label="색 고르기">
+            {CRAYONS.map(([name, color], index) => (
+              <button key={name} type="button" className="studio-button" aria-label={name} aria-pressed={index === crayon}
+                onClick={() => selectCrayon(index)} onPointerUp={(event) => selectFromTouch(event, () => selectCrayon(index))}>
+                <span style={{ backgroundColor: color }} />
+              </button>
+            ))}
+          </div>}
           <div className="studio-board">
             <div className="studio-paper" style={{ aspectRatio: `${width} / ${height}`, maxWidth: `min(100%, calc(44dvh * ${width / height}))` }}>
               <canvas ref={base} width={width} height={height} aria-hidden="true" />
@@ -227,15 +269,20 @@ export function DesignEditor({
             <label>굵기 <input type="range" min={2} max={28} value={size} onChange={(event) => setSize(Number(event.target.value))} /> <output>{size}</output></label>
             <button type="button" className="studio-button" disabled={!state.past.length} onClick={undo}>되돌리기</button>
             <button type="button" className="studio-button" disabled={!state.future.length} onClick={redo}>다시 실행</button>
-            <button type="button" className="studio-button" disabled={!artwork.marks.length}
-              onClick={() => commit({ ...artwork, marks: [] })}>손그림 지우기</button>
+            {!play && <button type="button" className="studio-button" disabled={!artwork.marks.length}
+              onClick={() => commit({ ...artwork, marks: [] })}>손그림 지우기</button>}
           </div>
           {tool === 'text' && (
             <label className="studio-text">넣을 문구 <input maxLength={28} value={text}
               onChange={(event) => setText(event.target.value)} placeholder="입력하고 그림에서 삽입할 위치를 선택하세요." /></label>
           )}
         </div>
-        <aside className="studio-settings" aria-label="작품 설정">
+        {play ? <div className="studio-toolbar studio-play-backgrounds" role="group" aria-label="바탕 무늬">
+          {PLAY_BACKGROUNDS.map(({ name, colors, composition }) => <button type="button" key={name} className="studio-button"
+            aria-pressed={artwork.composition?.seed === composition.seed && artwork.composition?.motif === composition.motif}
+            onClick={() => commit({ ...artwork, colors, composition })}>{name}</button>)}
+          {artwork.composition && <button type="button" className="studio-button" onClick={() => commit({ ...artwork, colors: START.colors, composition: null })}>빈 바탕</button>}
+        </div> : <aside className="studio-settings" aria-label="작품 설정">
           <fieldset>
             <legend>색과 재료</legend>
             <label className="studio-setting">색 조합
@@ -285,12 +332,13 @@ export function DesignEditor({
               {artwork.composition ? `${MOTIFS[artwork.composition.motif]} · 시드 ${artwork.composition.seed}` : '그림 아래에 생성 바탕을 깔 수 있습니다.'}
             </p>
           </fieldset>
-        </aside>
+        </aside>}
       </div>
       <footer className="studio-footer">
-        <label className="studio-text">작품 설명 <input maxLength={100} value={caption}
-          onChange={(event) => setCaption(event.target.value)} placeholder="색과 구도가 이 장소에서 어떤 역할을 하나요? (선택)" /></label>
-        <button type="button" className="btn btn-primary" disabled={!hasArt && target !== 'none'} onClick={finish}>도시에 적용</button>
+        {play ? <button type="button" className="btn btn-ghost" onClick={() => onDone({ palette: [], pattern: '', dataUrl: '' })}>그대로 둘래요</button>
+          : <label className="studio-text">작품 설명 <input maxLength={100} value={caption}
+            onChange={(event) => setCaption(event.target.value)} placeholder="색과 구도가 이 장소에서 어떤 역할을 하나요? (선택)" /></label>}
+        <button type="button" className="btn btn-primary" disabled={!hasArt && (play || target !== 'none')} onClick={finish}>{play ? '그림 붙이기' : '도시에 적용'}</button>
       </footer>
     </div>
   );

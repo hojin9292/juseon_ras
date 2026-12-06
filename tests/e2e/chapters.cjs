@@ -1,4 +1,4 @@
-// 마음 도시 챕터 진행 E2E: 챕터 1 → 4를 '다음 챕터' 버튼으로 이어서 끝까지 (45분 프리셋: 챕터당 3사연 + 마지막)
+// 수업용 플레이의 모든 챕터를 45분 프리셋으로 검증한다.
 const { choosePlan, generateArtwork, review } = require('./studio.cjs');
 const { chromium } = require('playwright');
 const URL = process.env.URL || 'http://localhost:4173/';
@@ -12,6 +12,12 @@ const CHAPTERS = [
   { id: 'C2', title: '학교 앞 골목', key: 'heartcity:v1:ch1:city:C2', theme: 'autumn' },
   { id: 'C3', title: '바닷가 마을', key: 'heartcity:v1:ch1:city:C3', theme: 'summer' },
   { id: 'C4', title: '겨울 시장 골목', key: 'heartcity:v1:ch1:city:C4', theme: 'winter' },
+  { id: 'C5', title: '솔바람 숲 캠핑장', key: 'heartcity:v1:ch1:city:C5', theme: 'autumn' },
+  { id: 'C6', title: '무지개 언덕 놀이터', key: 'heartcity:v1:ch1:city:C6', theme: 'spring' },
+  { id: 'C7', title: '연못 등불 마을', key: 'heartcity:v1:ch1:city:C7', theme: 'summer' },
+  { id: 'C8', title: '꽃씨 온실 마을', key: 'heartcity:v1:ch1:city:C8', theme: 'spring' },
+  { id: 'C9', title: '기차역 무지개 골목', key: 'heartcity:v1:ch1:city:C9', theme: 'autumn' },
+  { id: 'C10', title: '별빛 천문대 마을', key: 'heartcity:v1:ch1:city:C10', theme: 'winter' },
 ];
 
 async function playRound(page) {
@@ -45,7 +51,7 @@ async function playRound(page) {
 
 (async () => {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   const errors = [];
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) errors.push(m.text()); });
@@ -83,9 +89,9 @@ async function playRound(page) {
   }
   const journey = await page.locator('.ending-journey li').count();
   const allTitle = await page.locator('.ending-card').innerText();
-  ok('모두 완성 엔딩', journey === 4 && allTitle.includes('모두 완성'), `여정 ${journey}개`);
+  ok('모두 완성 엔딩', journey === CHAPTERS.length && allTitle.includes('모두 완성'), `여정 ${journey}개`);
   const save = await page.evaluate(() => JSON.parse(localStorage.getItem('heartcity:v1:ch1')));
-  ok('저장 구조', save.completed.length === 16 && save.chapter === 'C4', `완료 ${save.completed.length}, 현재 챕터 ${save.chapter}`);
+  ok('저장 구조', save.completed.length === CHAPTERS.length * 4 && save.chapter === 'C10', `완료 ${save.completed.length}, 현재 챕터 ${save.chapter}`);
   ok('콘솔 에러·경고 0', errors.length === 0, errors.slice(0, 3).join(' | ') || '없음');
 
   await browser.close();

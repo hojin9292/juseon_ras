@@ -100,11 +100,93 @@ function winterMarket(): MapLayout {
   return { theme: 'winter', tiles, buildings };
 }
 
+function pineCamp(): MapLayout {
+  const tiles = grid((x, y) => {
+    if (x === 8 || (y === 9 && x < 17)) return 'road';
+    if ((x >= 3 && x <= 6 && y >= 3 && y <= 7) || (x >= 17 && x <= 21 && y >= 7 && y <= 10)) return 'sand';
+    return 'grass';
+  });
+  const buildings = [b('camp-tent', 4, 4, '솔숲 캠핑장'), b('camp-tent', 6, 3), b('camp-tent', 19, 9), b('board', 3, 6),
+    b('deck', 6, 7), b('house', 9, 3, '숲 안내소'), b('light', 17, 10), b('house', 12, 11),
+    ...[[1, 1], [3, 2], [1, 8], [3, 12], [10, 2], [12, 3], [13, 7], [16, 2], [20, 3], [22, 1],
+      [22, 5], [21, 11], [18, 12], [22, 13]].map(([x, y]) => b('green', x, y))];
+  return { theme: 'autumn', tiles, buildings };
+}
+
+function rainbowHill(): MapLayout {
+  const tiles = grid((x, y) => {
+    if ((x === 9 && y >= 3) || (y === 9 && x <= 19) || (x >= 10 && x <= 14 && y === 3)) return 'road';
+    if (x >= 12 && x <= 20 && y >= 4 && y <= 8) return 'sand';
+    return 'grass';
+  });
+  const buildings = [b('play', 14, 5, '무지개 놀이터'), b('play', 19, 5), b('stairs-park', 10, 5, '언덕 계단'),
+    b('ramp', 10, 8), b('green', 21, 7), b('green', 22, 10), b('planter', 16, 6), b('deck', 17, 7),
+    b('house', 3, 3), b('house', 4, 3), b('house', 6, 4), b('shop', 7, 6, '장난감 가게'), b('house', 2, 11),
+    b('house', 6, 12), b('park', 12, 12), b('planter', 14, 12), b('house', 20, 11), b('house', 22, 12)];
+  return { theme: 'spring', tiles, buildings };
+}
+
+function lanternPond(): MapLayout {
+  const tiles = grid((x, y) => {
+    const ring = ((x - 13) / 6) ** 2 + ((y - 6) / 3) ** 2;
+    if (ring <= 1) return x === 13 ? 'bridge' : 'river';
+    if (x === 13 || y === 1 || y === 12) return 'road';
+    return ring < 1.55 ? 'sand' : 'grass';
+  });
+  const buildings = [b('light', 9, 3), b('light', 15, 3), b('light', 10, 9), b('light', 15, 9),
+    b('deck', 17, 8, '연꽃 전망대'), b('green', 8, 7), b('green', 18, 4), b('planter', 14, 2),
+    b('house', 2, 2), b('house', 4, 2), b('house', 6, 2), b('house', 20, 2), b('house', 22, 2),
+    b('house', 3, 11), b('house', 6, 11), b('shop', 8, 11, '등불 가게'), b('house', 20, 11)];
+  return { theme: 'summer', tiles, buildings };
+}
+
+function seedGarden(): MapLayout {
+  const tiles = grid((x, y) => {
+    if (x === 8 || x === 16 || y === 4 || y === 9) return 'road';
+    return x % 4 === 1 && y >= 5 && y <= 8 ? 'sand' : 'grass';
+  });
+  const buildings = [b('greenhouse', 11, 2, '씨앗 온실'), b('greenhouse', 12, 2, '꽃 온실'), b('shop', 3, 3, '씨앗 가게'),
+    b('deck', 2, 6), b('board', 7, 5), b('house', 2, 2), b('house', 18, 2), b('house', 20, 3), b('house', 21, 11),
+    ...[[3, 5], [3, 7], [5, 7], [6, 6], [10, 5], [13, 7], [14, 5], [18, 6], [19, 8], [10, 11], [13, 12], [18, 12]]
+      .map(([x, y]) => b('planter', x, y))];
+  return { theme: 'spring', tiles, buildings };
+}
+
+function rainbowStation(): MapLayout {
+  const tiles = grid((x, y) => {
+    if (y === 1 || y === 4 || y === 9 || x === 14) return 'road';
+    return y === 2 || (y >= 5 && y <= 7 && x >= 9 && x <= 13) ? 'sand' : 'grass';
+  });
+  const buildings = [b('school', 10, 2, '무지개 기차역'), b('train', 11, 1), b('train', 12, 1),
+    b('deck', 9, 3), b('shelter', 13, 3), b('board', 12, 5), b('shop', 18, 3, '우산 가게'), b('market', 7, 7),
+    b('house', 4, 3), b('house', 6, 3), b('house', 3, 6), b('house', 4, 7), b('house', 18, 6),
+    b('house', 19, 7), b('house', 20, 8), b('house', 6, 11), b('house', 9, 11), b('park', 17, 12), b('park', 19, 12)];
+  return { theme: 'autumn', tiles, buildings };
+}
+
+function starlight(): MapLayout {
+  const tiles = grid((x, y) => {
+    if ((x === 13 && y >= 2) || (y === 7 && x >= 3 && x <= 20) || (y === 11 && x >= 7 && x <= 21)) return 'road';
+    return (x - 13) ** 2 + (y - 3) ** 2 <= 16 ? 'sand' : 'grass';
+  });
+  const buildings = [b('observatory', 12, 2, '별빛 천문대'), b('observatory', 14, 2), b('deck', 16, 4, '별빛 전망대'),
+    b('board', 12, 3), b('light', 12, 5), b('light', 14, 5), b('light', 12, 8), b('light', 14, 8),
+    b('shelter', 9, 8), b('house', 3, 4), b('house', 5, 3), b('house', 7, 3), b('house', 4, 10),
+    b('house', 8, 12), b('house', 16, 12), b('house', 20, 10), b('green', 19, 2), b('green', 22, 4)];
+  return { theme: 'winter', tiles, buildings };
+}
+
 const LAYOUTS: Record<string, () => MapLayout> = {
   C1: riverside,
   C2: schoolStreet,
   C3: seaside,
   C4: winterMarket,
+  C5: pineCamp,
+  C6: rainbowHill,
+  C7: lanternPond,
+  C8: seedGarden,
+  C9: rainbowStation,
+  C10: starlight,
 };
 
 export function mapLayout(chapterId: string): MapLayout {

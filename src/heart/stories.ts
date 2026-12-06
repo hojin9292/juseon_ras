@@ -2,6 +2,7 @@ import { RESIDENTS } from './residents';
 import { STORIES_C2 } from './storiesC2';
 import { STORIES_C3 } from './storiesC3';
 import { STORIES_C4 } from './storiesC4';
+import { EXPANSION_STORIES } from './expansion';
 import type { Story } from './types';
 
 /**
@@ -295,8 +296,7 @@ const STORIES_C1: Story[] = [
   },
 ];
 
-/** 모든 챕터의 사연 (C1 → C4) */
-export const STORIES: Story[] = [...STORIES_C1, ...STORIES_C2, ...STORIES_C3, ...STORIES_C4];
+export const STORIES: Story[] = [...STORIES_C1, ...STORIES_C2, ...STORIES_C3, ...STORIES_C4, ...EXPANSION_STORIES];
 
 export const FINAL_STORY_ID = 'S08';
 

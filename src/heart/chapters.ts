@@ -1,6 +1,8 @@
+import type { Tile } from '../game/types';
+
 /** 마음 도시 챕터 — 챕터마다 배경(지도·계절)과 사연·주민이 다르다 */
 export interface Chapter {
-  id: 'C1' | 'C2' | 'C3' | 'C4';
+  id: 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6' | 'C7' | 'C8' | 'C9' | 'C10';
   no: number;
   title: string;
   season: string;
@@ -13,12 +15,29 @@ export interface Chapter {
   topics: string[];
   /** 챕터 완료 시 문구 */
   outro: string;
+  star: Tile;
 }
+
+const NEW_CHAPTERS: Chapter[] = [
+  { id: 'C5', no: 5, title: '솔바람 숲 캠핑장', season: '가을', icon: '🌲', star: { x: 21, y: 7 }, summary: '솔숲 사이에 캠핑장과 그림 이정표를 만들어요.',
+    intro: ['솔바람 숲에 왔어요. 첫 캠핑을 온 친구가 기다려요.'], topics: ['숲의 소리', '쉽게 찾는 길'], outro: '솔숲에 누구나 찾아올 수 있는 캠핑장이 생겼어요.' },
+  { id: 'C6', no: 6, title: '무지개 언덕 놀이터', season: '봄', icon: '🛝', star: { x: 17, y: 3 }, summary: '언덕에 오르는 길을 열고 놀이터를 함께 꾸며요.',
+    intro: ['언덕을 오르면 놀이터가 보여요. 같이 올라갈 길을 만들어 봐요.'], topics: ['함께 노는 방법', '편하게 다니는 길'], outro: '무지개 언덕에 함께 놀 친구들이 모였어요.' },
+  { id: 'C7', no: 7, title: '연못 등불 마을', season: '여름', icon: '🏮', star: { x: 10, y: 10 }, summary: '연못에 비치는 등불과 그림 다리를 만들어요.',
+    intro: ['연못에 해가 저물어요. 밤에도 찾아갈 수 있는 길을 꾸며 봐요.'], topics: ['물가 안전', '사람과 동물의 밤'], outro: '연못에 포근한 등불과 새로 그린 풍경이 비쳐요.' },
+  { id: 'C8', no: 8, title: '꽃씨 온실 마을', season: '봄', icon: '🌷', star: { x: 13, y: 2 }, summary: '꽃의 모양과 향기를 담아 정원과 온실을 꾸며요.',
+    intro: ['온실 문이 열렸어요. 꽃씨를 나눠 줄 친구가 기다려요.'], topics: ['감각으로 만나는 정원', '함께 가꾸기'], outro: '마을 구석구석에 우리가 골라 심은 색이 피었어요.' },
+  { id: 'C9', no: 9, title: '기차역 무지개 골목', season: '가을', icon: '🚂', star: { x: 21, y: 3 }, summary: '여행자가 길을 찾을 수 있도록 역 앞을 꾸며요.',
+    intro: ['기차에서 친구들이 내려요. 누구나 길을 찾을 수 있게 꾸며 봐요.'], topics: ['그림과 길 찾기', '낯선 사람을 맞이하기'], outro: '기차에서 내리는 친구들을 알록달록한 길이 맞이해요.' },
+  { id: 'C10', no: 10, title: '별빛 천문대 마을', season: '겨울', icon: '🔭', star: { x: 17, y: 4 }, summary: '별을 바라보고 열 동네 여행을 마무리해요.',
+    intro: ['천문대 너머로 별이 반짝여요. 마지막 동네도 함께 만들어 봐요.'], topics: ['밤길과 별 보기', '여행을 기억하기'], outro: '별빛 천문대에서 함께 만든 열 동네를 돌아봐요.' },
+];
 
 export const CHAPTERS: Chapter[] = [
   {
     id: 'C1',
     no: 1,
+    star: { x: 20, y: 10 },
     title: '강변 마을',
     season: '봄',
     icon: '🌸',
@@ -34,6 +53,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'C2',
     no: 2,
+    star: { x: 21, y: 8 },
     title: '학교 앞 골목',
     season: '가을',
     icon: '🍂',
@@ -49,6 +69,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'C3',
     no: 3,
+    star: { x: 21, y: 9 },
     title: '바닷가 마을',
     season: '여름',
     icon: '🌊',
@@ -64,6 +85,7 @@ export const CHAPTERS: Chapter[] = [
   {
     id: 'C4',
     no: 4,
+    star: { x: 10, y: 7 },
     title: '겨울 시장 골목',
     season: '겨울',
     icon: '❄️',
@@ -76,6 +98,7 @@ export const CHAPTERS: Chapter[] = [
     topics: ['세대와 디지털', '외로움과 연결', '함께 사는 규칙'],
     outro: '겨울 시장 골목에 따뜻한 불빛이 하나둘 켜졌어요.',
   },
+  ...NEW_CHAPTERS,
 ];
 
 export const DEFAULT_CHAPTER = 'C1';

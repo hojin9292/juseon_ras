@@ -1,5 +1,6 @@
 import type { Building, CityState, Tile } from '../game/types';
 import type { Chapter } from './chapters';
+import { EXPANSION_PROJECTS } from './expansionProjects';
 import { chapterCompletedCount, isChapterDone } from './storyEngine';
 import type { BuildType, HeartSave, StoryResponse } from './types';
 
@@ -155,6 +156,7 @@ export const PROJECTS: DistrictProject[] = [
       { goal: '이웃이 다음 방문을 떠올릴 수 있는 작은 흔적을 남겨요.', choices: ['mural', 'planter'] },
     ],
   },
+  ...EXPANSION_PROJECTS,
 ];
 
 export const PROJECT_BY_ID = new Map(PROJECTS.map((project) => [project.id, project]));
