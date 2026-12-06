@@ -12,6 +12,7 @@ const TOOLS: [Tool, string][] = [
 const ROLES = ['바탕색', '보조색', '강조색'];
 const DEFAULT_COMPOSITION: Composition = { motif: 'contours', seed: 251, density: 3 };
 const START: Artwork = { colors: PALETTES[0].colors, composition: null, marks: [] };
+const PLAY_START: Artwork = { ...START, colors: ['#ffffff', START.colors[1], START.colors[2]] };
 
 interface History {
   past: Artwork[];
@@ -46,7 +47,7 @@ export function DesignEditor({
   onChange: (draft: StudioDraft) => void;
   onDone: (design: RoundDesign) => void;
 }) {
-  const [state, setState] = useState<History>(() => ({ past: [], current: initial ?? START, future: [] }));
+  const [state, setState] = useState<History>(() => ({ past: [], current: initial ?? (play ? PLAY_START : START), future: [] }));
   const artwork = state.current;
   const [settings, setSettings] = useState<Composition>(initial?.composition ?? DEFAULT_COMPOSITION);
   const [caption, setCaption] = useState(initial?.caption ?? '');
@@ -64,6 +65,7 @@ export function DesignEditor({
   const width = play ? 512 : 640;
   const height = target === 'wall' ? Math.round(width * .625) : width / 2;
   const hasArt = artwork.composition !== null || artwork.marks.some(({ tool }) => tool !== 'eraser');
+  const whitePaper = artwork.composition === null && artwork.colors[0] === PLAY_START.colors[0];
 
   useEffect(() => onChange({ ...artwork, caption }), [artwork, caption, onChange]);
   useEffect(() => {
@@ -277,11 +279,19 @@ export function DesignEditor({
               onChange={(event) => setText(event.target.value)} placeholder="입력하고 그림에서 삽입할 위치를 선택하세요." /></label>
           )}
         </div>
-        {play ? <div className="studio-toolbar studio-play-backgrounds" role="group" aria-label="바탕 무늬">
-          {PLAY_BACKGROUNDS.map(({ name, colors, composition }) => <button type="button" key={name} className="studio-button"
-            aria-pressed={artwork.composition?.seed === composition.seed && artwork.composition?.motif === composition.motif}
-            onClick={() => commit({ ...artwork, colors, composition })}>{name}</button>)}
-          {artwork.composition && <button type="button" className="studio-button" onClick={() => commit({ ...artwork, colors: START.colors, composition: null })}>빈 바탕</button>}
+        {play ? <div className="studio-toolbar studio-play-backgrounds" role="group" aria-label="도화지 바탕">
+          <button type="button" className="studio-button" aria-pressed={whitePaper}
+            onClick={() => { if (!whitePaper) commit({ ...artwork, colors: PLAY_START.colors, composition: null }); }}>하얀 도화지</button>
+          <details>
+            <summary className="studio-button">다른 바탕 무늬</summary>
+            <div className="studio-toolbar">
+              {PLAY_BACKGROUNDS.map(({ name, colors, composition }) => {
+                const selected = artwork.composition?.seed === composition.seed && artwork.composition?.motif === composition.motif;
+                return <button type="button" key={name} className="studio-button" aria-pressed={selected}
+                  onClick={() => { if (!selected) commit({ ...artwork, colors, composition }); }}>{name}</button>;
+              })}
+            </div>
+          </details>
         </div> : <aside className="studio-settings" aria-label="작품 설정">
           <fieldset>
             <legend>색과 재료</legend>

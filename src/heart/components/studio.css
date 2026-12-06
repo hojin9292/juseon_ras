@@ -44,6 +44,10 @@
 .studio-swatches .studio-button span { width: 24px; height: 24px; border: 1px solid #2225; border-radius: 50%; }
 .studio-play .stamp-tool { min-width: 44px; font-size: 22px; line-height: 1; }
 .studio-play .studio-board { padding: 9px; }
+.studio-play .studio-paper { background: #fff; }
+.studio-play-backgrounds { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; }
+.studio-play-backgrounds summary.studio-button { display: list-item; width: fit-content; padding-block: 11px; }
+.studio-play-backgrounds details > .studio-toolbar { padding-top: 5px; }
 .studio-play .studio-footer { flex-direction: row; justify-content: flex-end; }
 .studio-play .studio-footer .btn { min-height: 44px; }
 @media (max-width: 730px) {

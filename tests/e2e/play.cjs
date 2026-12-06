@@ -17,9 +17,11 @@ async function finishRound(page, decorate = false) {
   const studio = page.getByRole('dialog');
   assert.equal(await studio.getByRole('textbox').count(), 0);
   if (decorate) {
-    const pattern = studio.getByRole('button', { name: '별빛 타일' });
-    await pattern.click();
-    assert.equal(await pattern.getAttribute('aria-pressed'), 'true');
+    const whitePaper = studio.getByRole('button', { name: '하얀 도화지' });
+    assert.equal(await whitePaper.getAttribute('aria-pressed'), 'true');
+    const base = studio.locator('.studio-paper canvas').first();
+    const blankBase = await base.evaluate((canvas) => canvas.toDataURL());
+    assert.deepEqual(await base.evaluate((canvas) => [...canvas.getContext('2d').getImageData(5, 5, 1, 1).data]), [255, 255, 255, 255]);
     const ink = studio.getByLabel('작품 그리기');
     const blank = await ink.evaluate((canvas) => canvas.toDataURL());
     const area = await ink.boundingBox();
@@ -40,6 +42,16 @@ async function finishRound(page, decorate = false) {
     await studio.getByRole('button', { name: '되돌리기' }).tap();
     assert.equal(await ink.evaluate((canvas) => canvas.toDataURL()), drawn);
     await studio.getByRole('button', { name: '다시 실행' }).tap();
+    assert.equal(await ink.evaluate((canvas) => canvas.toDataURL()), stamped);
+    const pattern = studio.getByRole('button', { name: '별빛 타일' });
+    assert.equal(await pattern.isVisible(), false);
+    await studio.getByText('다른 바탕 무늬', { exact: true }).click();
+    await pattern.click();
+    assert.equal(await pattern.getAttribute('aria-pressed'), 'true');
+    assert.notEqual(await base.evaluate((canvas) => canvas.toDataURL()), blankBase);
+    await whitePaper.tap();
+    assert.equal(await whitePaper.getAttribute('aria-pressed'), 'true');
+    assert.equal(await base.evaluate((canvas) => canvas.toDataURL()), blankBase);
     assert.equal(await ink.evaluate((canvas) => canvas.toDataURL()), stamped);
     await page.screenshot({ path: path.join(out, 'play-paint.png') });
     await studio.getByRole('button', { name: '그림 붙이기' }).tap();
@@ -87,6 +99,8 @@ async function run() {
     assert.equal(saved.rounds[0].play, true);
     assert.equal(saved.rounds[0].reflection, '');
     assert.equal(saved.rounds[0].emotion, undefined);
+    assert.equal(saved.rounds[0].design.pattern, 'studio:manual');
+    assert.equal(saved.rounds[0].design.palette[0], '#ffffff');
     assert.equal(saved.energy, startingEnergy);
     const city = await readRecord(page, cityKey);
     const mural = city.buildings.find((building) => building.heart);
