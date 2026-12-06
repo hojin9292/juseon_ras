@@ -6,6 +6,7 @@ import { CHAPTERS } from './chapters';
 import { STICKERS } from './play';
 import { getStory } from './stories';
 import { cityKeyFor, currentChapter } from './storyEngine';
+import { validTrail } from './trails';
 import type { HeartSave } from './types';
 
 /**
@@ -68,6 +69,10 @@ export function validateHeartSave(o: unknown): string | null {
   if (s.stickers !== undefined && (!Array.isArray(s.stickers) || !s.stickers.every((type) => STICKERS.includes(type)))) return '스티커 기록이 올바르지 않아요.';
   if (s.foundStars !== undefined && (!Array.isArray(s.foundStars) || !s.foundStars.every((id) => CHAPTERS.some((chapter) => chapter.id === id))
     || new Set(s.foundStars).size !== s.foundStars.length)) return '별 조각 기록이 올바르지 않아요.';
+  if (s.trailRoutes !== undefined && (!isRecord(s.trailRoutes) || !Object.entries(s.trailRoutes).every(([id, route]) => {
+    const chapter = CHAPTERS.find((item) => item.id === id);
+    return chapter && validTrail(chapter.id, route);
+  }))) return '길 잇기 기록이 올바르지 않아요.';
   if (![...s.unlocked, ...s.completed].every((id) => typeof id === 'string')) return '이야기 진행 기록이 손상되었어요.';
   if (s.chapter !== undefined && !CHAPTERS.some((c) => c.id === s.chapter)) return '알 수 없는 챕터 기록이 들어 있어요.';
   if (s.chapterIntroSeen !== undefined && (!Array.isArray(s.chapterIntroSeen) || !s.chapterIntroSeen.every((id) => typeof id === 'string'))) return '챕터 소개 기록이 올바르지 않아요.';

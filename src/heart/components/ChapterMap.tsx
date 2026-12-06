@@ -43,6 +43,7 @@ export function ChapterMap() {
                   <span className="chapter-item-state">
                     {done ? '✅ 이야기 완료' : !open ? '앞 챕터를 마치면 열려요' : heard > 0 ? `이야기 ${heard}개 들음` : `이야기 ${base}~${all.length}개`}
                     {open && <> · 프로젝트 {completeProjects}/{projects.length}</>}
+                    {settings.roundMode === 'play' && save.trailRoutes?.[c.id] && <> · 🏅 길잡이</>}
                   </span>
                 </div>
                 {here ? (

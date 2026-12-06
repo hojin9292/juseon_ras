@@ -94,6 +94,9 @@ export function HeartHud() {
             <span aria-hidden="true">⭐</span><b>{stickerCount} / {STICKERS.length}</b>
           </button>
         ) : <Stat icon="📅" label="라운드" value={String(round)} />}
+        {play && <button className="stat chapter-chip trail-hud" onClick={() => openPanel('trail')} disabled={sessionActive}>
+          <span aria-hidden="true">{save.trailRoutes?.[chapter.id] ? '🏅' : '👣'}</span><b>길 잇기</b>
+        </button>}
         {!play && <div className="stat weather" title="도시 마음 날씨">
           <span className="sr-only">도시 마음 날씨</span>
           <span key={weather.key} className={`weather-inner ${reduced ? '' : 'fade'}`}>

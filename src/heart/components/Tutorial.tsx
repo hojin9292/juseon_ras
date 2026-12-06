@@ -6,7 +6,7 @@ import { useTeacherSettings } from '../teacher';
 import { SaveError } from './SaveError';
 import { SpeakButton } from './steps/StoryStep';
 
-const WELCOME = '안녕! 지도에서 친구 얼굴을 눌러요. 함께 동네를 꾸며 봐요!';
+const WELCOME = '지도에서 친구 얼굴을 눌러요. 함께 동네를 꾸미고 길 잇기에도 도전해요!';
 
 const CUTS = [
   { pose: 'welcome', title: '열 동네, 여러 이웃', text: '지도에서 이웃을 눌러 이야기를 들어 보세요. 증언에서 근거를 고르고, 어떤 자료를 더 확인하면 좋을지 살펴봐요.' },

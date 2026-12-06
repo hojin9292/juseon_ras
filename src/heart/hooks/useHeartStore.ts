@@ -3,6 +3,7 @@ import { focusCamera, gameStore, setEndingCamera, showToast } from '../../game/g
 import { createStore, useStore } from '../../game/store';
 import type { Building, CityState, Tile } from '../../game/types';
 import type { StudioDraft } from '../artStudio';
+import { getChapter } from '../chapters';
 import { exportPlayer, loadHeart, loadHeartCity, persistFreshHeart, persistHeart } from '../save';
 import { BLUEPRINTS, type BlueprintId } from '../projects';
 import { earnedStickers, playLabel } from '../play';
@@ -23,7 +24,8 @@ import {
   supplementRound,
 } from '../storyEngine';
 import { chapterMode, engineOptions, teacherStore } from '../teacher';
-import type { Emotion, HeartSave, Reaction, RoundDesign, RoundLog } from '../types';
+import { validTrail } from '../trails';
+import type { Emotion, HeartSave, Reaction, RoundDesign, RoundLog, Story, StoryResponse } from '../types';
 
 export type Step = 'story' | 'emotion' | 'response' | 'placing' | 'design' | 'reflect' | 'done';
 
@@ -58,7 +60,7 @@ export interface ProjectDraft {
   studioDraft?: StudioDraft;
 }
 
-export type Panel = null | 'diary' | 'gallery' | 'stickers' | 'tutorial' | 'ending' | 'chapters' | 'chapter-intro' | 'projects';
+export type Panel = null | 'diary' | 'gallery' | 'stickers' | 'tutorial' | 'ending' | 'chapters' | 'chapter-intro' | 'projects' | 'trail';
 
 export interface HeartState {
   save: HeartSave | null;
@@ -196,6 +198,18 @@ export function collectChapterStar() {
   showToast('🌟 숨은 별 조각을 찾았어요!');
 }
 
+export function saveTrail(route: number[]): boolean {
+  const { save, panel } = heartStore.get();
+  const city = gameStore.get().city;
+  if (!save || !city || panel !== 'trail' || teacherStore.get().settings.roundMode !== 'play') return false;
+  const id = getChapter(currentChapter(save)).id;
+  if (!validTrail(id, route)) return false;
+  const next = { ...save, trailRoutes: { ...save.trailRoutes, [id]: [...route] } };
+  if (!saveProgress(next, city).ok) return false;
+  heartStore.set({ save: next, savedAt: Date.now() });
+  return true;
+}
+
 export function refreshGuide() {
   const story = currentStory();
   const { save } = heartStore.get();
@@ -265,6 +279,15 @@ export function setDecision(candidateId: string, decisionNote: string) {
   patchRound({ candidateId, decisionNote });
 }
 
+function showPlacement(story: Story, save: HeartSave, response: StoryResponse, play: boolean) {
+  const center = storyTile(story, save);
+  gameStore.set({
+    placing: { center, radius: 4, buildType: response.buildType, label: play ? playLabel(story, response) : response.label },
+    guide: play ? null : '표시된 후보지에서 이용 동선과 주변 시설을 고려해 배치하세요.',
+  });
+  focusCamera(center);
+}
+
 export function chooseResponse(responseId: string) {
   const { round, save } = heartStore.get();
   if (!round || !save || round.placed || (round.step !== 'response' && !(round.play && round.step === 'story'))) return;
@@ -274,14 +297,29 @@ export function chooseResponse(responseId: string) {
   if (!round.play && ((resp.cost > save.energy && !story.final)
       || round.candidateId !== responseId || [...(round.decisionNote ?? '').trim()].length < 16)) return;
   patchRound({ responseId, step: 'placing', minimized: true });
-  gameStore.set({
-    placing: { center: storyTile(story, save), radius: 4, buildType: resp.buildType, label: round.play ? playLabel(story, resp) : resp.label },
-    guide: round.play ? null : '표시된 후보지에서 이용 동선과 주변 시설을 고려해 배치하세요.',
-  });
-  focusCamera(storyTile(story, save));
+  showPlacement(story, save, resp, round.play);
+}
+
+export function moveRoundBuilding() {
+  const { save, round } = heartStore.get();
+  if (!save || !round?.play || round.step !== 'reflect' || !round.placed || !round.responseId) return;
+  const story = getStory(round.storyId);
+  const response = story && findResponse(story, round.responseId);
+  if (!story || !response) return;
+  patchRound({ step: 'placing' });
+  heartStore.set({ storageError: false });
+  showPlacement(story, save, response, true);
 }
 
 export function cancelPlacing() {
+  const { round } = heartStore.get();
+  if (!round || round.step !== 'placing') return;
+  if (round.placed) {
+    patchRound({ step: 'reflect' });
+    gameStore.set({ placing: null, guide: null });
+    focusCamera(round.placed);
+    return;
+  }
   patchRound({ step: 'response', responseId: undefined, minimized: false });
   gameStore.set({ placing: null });
   refreshGuide();
@@ -295,6 +333,14 @@ export function placeAt(tile: Tile): boolean {
   if (!ok) {
     gameStore.set({ guide: '반짝이는 칸 안에서만 놓을 수 있어요.' });
     return false;
+  }
+  if (round.placed) {
+    const { buildingId } = round.placed;
+    const buildings = g.city.buildings.map((building) => building.id === buildingId ? { ...building, ...tile } : building);
+    gameStore.set({ city: { ...g.city, buildings }, placing: null, guide: null });
+    patchRound({ placed: { ...tile, buildingId }, step: 'reflect' });
+    focusCamera(tile);
+    return true;
   }
   const story = getStory(round.storyId)!;
   const resp = findResponse(story, round.responseId!)!;

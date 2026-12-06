@@ -14,6 +14,7 @@ import { ChapterTabs, inFilter, type ChapterFilter } from './ChapterTabs';
 import { currentChapter } from '../storyEngine';
 import { SaveError } from './SaveError';
 import { playLabel } from '../play';
+import { residentTitle } from '../residents';
 import { useTeacherSettings } from '../teacher';
 
 function IntensityBar({ n }: { n: number }) {
@@ -88,6 +89,7 @@ export function Diary() {
             const story = getStory(r.storyId);
             const resp = story ? findResponse(story, r.responseId) : undefined;
             const e = r.emotion ? emotionInfo(r.emotion) : undefined;
+            const reactions = r.resolvedReactions ?? resp?.reactions;
             return (
               <article key={i} className="diary-card">
                 <header>
@@ -100,6 +102,10 @@ export function Diary() {
                   {e.emoji} {e.key} {r.intensity && <IntensityBar n={r.intensity} />}
                 </div>}
                 <div className="diary-resp">{story && resp && (r.play ? playLabel(story, resp) : resp.label)}</div>
+                {r.play && !!reactions?.length && <details className="diary-reason">
+                  <summary>이웃이 들려준 말</summary>
+                  {reactions.map((reaction, index) => <p key={index}><b>{residentTitle(reaction.residentId)}</b> {reaction.text}</p>)}
+                </details>}
                 {r.hypothesisIdx !== undefined && <p className="diary-reason">가설 · {BRIEFS[r.storyId]?.readings[r.hypothesisIdx]?.claim}</p>}
                 {r.decisionNote && <p className="diary-reason">판단 · {r.decisionNote}</p>}
                 <ArtThumb design={r.design} alt={`${story?.resident.title}에게 만든 작품`} />

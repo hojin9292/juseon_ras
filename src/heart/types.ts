@@ -92,6 +92,7 @@ export interface HeartSave {
   completed: string[];
   stickers?: BuildType[];
   foundStars?: string[];
+  trailRoutes?: Record<string, number[]>;
   cityStateRef: string; // 도시 세이브 키 참조
   tutorialSeen?: boolean;
   /** 엔딩을 본 적 있는지 */

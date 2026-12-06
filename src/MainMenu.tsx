@@ -33,7 +33,7 @@ export function MainMenu() {
             <img className="menu-hero-art" src={cityCover} alt="" width="1740" height="580" />
             <div className="menu-hero-copy">
               <h1 id="menu-title">친구를 만나고<br />우리 마을을 꾸며요</h1>
-              <p>벽화를 직접 그리고 놀이터를 만들어요. 열 동네를 여행하며 숨은 별을 찾아 보세요.</p>
+              <p>열 동네에서 벽화를 그리고 이웃이 편히 갈 수 있는 길을 이어요.</p>
               <button className="btn btn-primary menu-start" onClick={start}>
                 마음 도시 시작하기 <span aria-hidden="true">→</span>
               </button>

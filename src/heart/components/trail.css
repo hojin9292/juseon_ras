@@ -1,0 +1,33 @@
+.trail-mission { display: grid; gap: 10px; padding: 14px; background: #fff9eb; }
+.trail-friend { position: relative; min-height: 114px; display: grid; align-content: end; padding: 10px; isolation: isolate; border-radius: 14px; overflow: hidden; }
+.trail-scene { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; object-position: center 49%; }
+.trail-quote { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px; border-radius: 10px; background: #fffdf5; color: #244239; }
+.trail-quote p { font-weight: 700; font-size: 15px; line-height: 1.4; word-break: keep-all; }
+.trail-quote .resident-portrait { width: 46px; height: 46px; border-radius: 11px; }
+.trail-quote .btn { min-height: 44px; padding: 6px 7px; white-space: nowrap; }
+.trail-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 14px; font-weight: 750; color: #35443c; }
+.trail-key li { padding: 4px 8px; border-radius: 8px; background: #f0eddf; }
+.trail-key .done { color: #215743; background: #dcf1d9; }
+.trail-key .hazard { color: #6d482c; background: #ffebd2; }
+.trail-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 7px; border-radius: 15px; background: #cbd6b5; width: min(100%, 340px); justify-self: center; }
+.trail-tile { position: relative; display: grid; place-items: center; aspect-ratio: 1; min-height: 42px; border: 2px solid #e5d4ad; border-radius: 10px; background: #f6e7c5; color: #3a4c3d; font-size: clamp(19px, 6vw, 26px); cursor: pointer; touch-action: manipulation; }
+.trail-tile[data-kind="#"] { background: #9bb186; border-color: #80966f; }
+.trail-tile[data-kind="X"] { background: #ffdeba; border-color: #cf8849; color: #72492b; font-weight: 850; }
+.trail-tile[data-kind="G"], .trail-tile[data-kind="C"] { background: #f9db8a; border-color: #b38a43; color: #644729; }
+.trail-tile.choice { outline: 2px dashed #664936; outline-offset: -5px; }
+.trail-tile.joined { background: #26735c; color: #fffdf0; border-color: #26735c; }
+.trail-tile.tip { outline: 3px solid #fef4c7; outline-offset: -6px; }
+.trail-tile:focus-visible { z-index: 1; outline: 3px solid #442757; outline-offset: 1px; }
+.trail-link { position: absolute; pointer-events: none; background: #26735c; }
+.trail-link.north, .trail-link.south { width: 50%; height: 7px; left: 25%; }
+.trail-link.north { top: -7px; }
+.trail-link.south { bottom: -7px; }
+.trail-link.east, .trail-link.west { height: 50%; width: 7px; top: 25%; }
+.trail-link.east { right: -7px; }
+.trail-link.west { left: -7px; }
+.trail-symbol { position: relative; z-index: 1; }
+.trail-status { padding: 7px 10px; min-height: 38px; border-radius: 9px; background: #f0eee3; color: #34443a; font-size: 15px; text-align: center; word-break: keep-all; }
+.trail-status.success { background: #e3f0d8; color: #204a36; }
+.trail-status b { display: block; }
+.trail-actions { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+.trail-actions .btn { min-height: 44px; padding-inline: 8px; }

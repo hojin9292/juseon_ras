@@ -22,7 +22,6 @@ import {
   placeAt,
   placeNearest,
   reactionsFinished,
-  saveRound,
   useHeart,
 } from '../hooks/useHeartStore';
 import { ChapterIntro, ChapterMap } from './ChapterMap';
@@ -31,8 +30,8 @@ import { EndingCard } from './Ending';
 import { Gallery } from './Gallery';
 import { HeartHud } from './HeartHud';
 import { ProjectPlacement, ProjectsPanel, ProjectStudio } from './Projects';
-import { StickerBook } from './PlayRound';
-import { SaveError } from './SaveError';
+import { PlayResult, StickerBook } from './PlayRound';
+import { TrailMission } from './TrailMission';
 import { MOOD_ICON, MOOD_LABEL } from './steps/ReflectStep';
 import { RoundModal } from './RoundModal';
 import { Tutorial } from './Tutorial';
@@ -85,18 +84,13 @@ export function HeartGame() {
   const reduced = useGameState((s) => s.reducedMotion);
   const settings = useTeacherSettings();
   const play = settings.roundMode === 'play';
-  const storageError = useHeart((s) => s.storageError);
 
   const story = useMemo(() => (save ? getNextStory(save, engineOptions()) : null), [save, settings]);
 
   // 반응 말풍선 단계
   const reacting = !!round && round.step === 'reflect' && !round.reactionsDone;
-  const reactions = useMemo(() => {
-    if (!reacting) return [];
-    const all = draftReactions();
-    return round?.play ? all.slice(0, 1) : all;
-  }, [reacting, round?.play, round?.responseId]);
-  const shownReactions = useSequence(reacting, reactions.length, 1500, reduced);
+  const reactions = useMemo(() => reacting ? draftReactions() : [], [reacting, round?.responseId]);
+  const shownReactions = useSequence(reacting && !round?.play, reactions.length, 1500, reduced);
 
   // 엔딩 연출
   const ending = panel === 'ending';
@@ -196,7 +190,7 @@ export function HeartGame() {
     }
   }
   // 반응 말풍선
-  if (reacting && round?.placed) {
+  if (reacting && round?.placed && !round.play) {
     reactions.slice(0, shownReactions).forEach((r, i) => {
       const tile = residentTile(r.residentId, save) ?? { x: round.placed!.x, y: round.placed!.y };
       const own = residentTile(r.residentId, save) !== null;
@@ -247,20 +241,14 @@ export function HeartGame() {
               🏗️ <b>{placing.label}</b> — 반짝이는 칸을 눌러 놓아 주세요.
             </span>
             <button className="btn btn-secondary small" onClick={() => placeNearest()}>
-              {round.play ? '가까운 빈 자리에 놓기' : '⌨️ 가까운 빈 자리에 놓기'}
+              {round.placed ? '가까운 빈 자리로 옮기기' : round.play ? '가까운 빈 자리에 놓기' : '⌨️ 가까운 빈 자리에 놓기'}
             </button>
             <button className="btn btn-ghost small" onClick={() => cancelPlacing()}>
-              {round.play ? '← 다시 고르기' : '← 다른 응답 고르기'}
+              {round.placed ? '원래 자리에 두기' : round.play ? '← 다시 고르기' : '← 다른 응답 고르기'}
             </button>
           </div>
         )}
-        {reacting && round?.play && (
-          <div className="continue-dock play-finish">
-            <SaveError />
-            {storageError && <button className="btn btn-secondary" onClick={() => saveRound('', true)}>파일로 저장</button>}
-            <button className="btn btn-primary" autoFocus onClick={() => saveRound()}>🎉 완성!</button>
-          </div>
-        )}
+        {reacting && round?.play && <PlayResult reactions={reactions} />}
         {reacting && !round?.play && shownReactions >= reactions.length && (
           <div className="continue-dock">
             <button className="btn btn-primary" data-autofocus onClick={() => reactionsFinished()} autoFocus>
@@ -276,6 +264,7 @@ export function HeartGame() {
       {panel === 'diary' && <Diary />}
       {panel === 'gallery' && <Gallery />}
       {panel === 'stickers' && <StickerBook onClose={() => openPanel(null)} />}
+      {panel === 'trail' && <TrailMission />}
       {panel === 'chapters' && <ChapterMap />}
       {panel === 'chapter-intro' && <ChapterIntro />}
       {panel === 'projects' && <ProjectsPanel />}
