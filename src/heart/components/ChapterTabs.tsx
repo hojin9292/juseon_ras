@@ -13,11 +13,11 @@ export function ChapterTabs({ save, value, onChange }: { save: HeartSave; value:
     <div className="chapter-tabs" role="tablist" aria-label="챕터별 보기">
       {chapters.map((c) => (
         <button key={c.id} role="tab" aria-selected={value === c.id} className="chapter-tab" onClick={() => onChange(c.id)}>
-          {c.icon} {c.no}. {c.title}
+          {c.no}. {c.title}
         </button>
       ))}
       <button role="tab" aria-selected={value === 'all'} className="chapter-tab" onClick={() => onChange('all')}>
-        📚 전체
+        전체
       </button>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Stat } from '../../ui/Stat';
+import { GameIcon } from '../../ui/GameIcon';
 import { setReducedMotion } from '../../game/gameStore';
 import { useGameState } from '../../game/useGame';
 import { getChapter } from '../chapters';
@@ -60,28 +61,28 @@ export function HeartHud() {
     <header className={`hud hud-heart${play ? ' play-hud' : ''}`} aria-label="마음 도시 현황">
       <div className="hud-stats">
         <button
-          className={`stat chapter-chip theme-${chapter.id}`}
+          className="stat chapter-chip game-chapter"
           onClick={() => openPanel('chapters')}
           disabled={sessionActive}
           aria-label={`챕터 ${chapter.no} ${chapter.title} · 챕터 지도 열기`}
         >
-          <span aria-hidden="true">{chapter.icon}</span>
+          <GameIcon name="map" />
           <b>
             {chapter.no}. <span className="hide-sm">{chapter.title}</span>
           </b>
         </button>
         {!play && <div className="stat-wrap">
-          <Stat icon="💗" label="마음 에너지" value={String(energy)} />
+          <Stat icon={<GameIcon name="heart" />} label="마음 에너지" value={String(energy)} />
           {fxVisible && fx && (
             <span className={`energy-fx ${reduced ? '' : 'animate'}`} aria-live="polite">
-              +{fx.amount} 💗
+              마음 에너지 +{fx.amount}
             </span>
           )}
         </div>}
         {next ? <button className="stat chapter-chip" onClick={() => goChapter(next)} disabled={sessionActive}>
-          <span aria-hidden="true">➡</span><b>다음 동네</b>
+          <GameIcon name="signpost" /><b>다음 동네</b>
         </button> : <div className="stat-wrap" title="고른 응답에 따라 새로운 이야기가 열리면 전체 수가 늘어나요.">
-          <Stat icon={play ? '👋' : '📖'} label={play ? '만난 이웃' : '들어 준 이야기'} value={`${heard} / ${total}`} />
+          <Stat icon={<GameIcon name="journal" />} label={play ? '만난 이웃' : '들어 준 이야기'} value={`${heard} / ${total}`} />
           {storyFx && (
             <span className={`energy-fx story-fx ${reduced ? '' : 'animate'}`} role="status">
               새 이야기 +1
@@ -91,16 +92,16 @@ export function HeartHud() {
         {play ? (
           <button className="stat chapter-chip" onClick={() => openPanel('stickers')} disabled={sessionActive}
             aria-label={`마을 스티커 ${stickerCount}개, 전체 ${STICKERS.length}개`}>
-            <span aria-hidden="true">⭐</span><b>{stickerCount} / {STICKERS.length}</b>
+            <GameIcon name="star" /><b>{stickerCount} / {STICKERS.length}</b>
           </button>
-        ) : <Stat icon="📅" label="라운드" value={String(round)} />}
+        ) : <Stat icon={<GameIcon name="flag" />} label="라운드" value={String(round)} />}
         {play && <button className="stat chapter-chip trail-hud" onClick={() => openPanel('trail')} disabled={sessionActive}>
-          <span aria-hidden="true">{save.trailRoutes?.[chapter.id] ? '🏅' : '👣'}</span><b>길 잇기</b>
+          <GameIcon name={save.trailRoutes?.[chapter.id] ? 'medal' : 'signpost'} /><b>길 잇기</b>
         </button>}
         {!play && <div className="stat weather" title="도시 마음 날씨">
           <span className="sr-only">도시 마음 날씨</span>
           <span key={weather.key} className={`weather-inner ${reduced ? '' : 'fade'}`}>
-            <span aria-hidden="true">{weather.icon}</span> <b>{weather.label}</b>
+            <b>{weather.label}</b>
           </span>
         </div>}
         {showSaved && (
@@ -111,13 +112,13 @@ export function HeartHud() {
       </div>
       <div className="hud-actions">
         <button className="btn project-hud-button" onClick={() => openProjects()} disabled={sessionActive}>
-          <span aria-hidden="true">◇</span> {play ? '동네 꾸미기' : '동네 프로젝트'}
+          <GameIcon name="hammer" /> {play ? '동네 꾸미기' : '동네 프로젝트'}
         </button>
         <button className="btn btn-ghost" aria-label={play ? '내 기록' : '마음 일기장'} onClick={() => openPanel('diary')} disabled={sessionActive}>
-          📔 <span className="hide-sm">{play ? '내 기록' : '마음 일기장'}</span>
+          <GameIcon name="journal" /> <span className="hide-sm">{play ? '내 기록' : '마음 일기장'}</span>
         </button>
         <button className="btn btn-ghost" aria-label="갤러리" onClick={() => openPanel('gallery')} disabled={sessionActive}>
-          🖼️ <span className="hide-sm">갤러리</span>
+          <GameIcon name="gallery" /> <span className="hide-sm">갤러리</span>
         </button>
         <button
           className="btn btn-ghost"
@@ -125,7 +126,7 @@ export function HeartHud() {
           title="애니메이션 줄이기"
           onClick={() => setReducedMotion(!reduced)}
         >
-          {reduced ? '🐢' : '✨'} <span className="hide-sm" aria-hidden="true">{reduced ? '효과 줄임' : '효과'}</span>
+          <GameIcon name="feather" /> <span className="hide-sm" aria-hidden="true">{reduced ? '효과 줄임' : '효과'}</span>
           <span className="sr-only">움직임 줄이기 {reduced ? '켜짐' : '꺼짐'}</span>
         </button>
         <button
@@ -134,7 +135,7 @@ export function HeartHud() {
           disabled={sessionActive}
           onClick={() => leaveHeart()}
         >
-          🏠 <span className="hide-sm">메뉴</span>
+          <GameIcon name="cottage" /> <span className="hide-sm">메뉴</span>
         </button>
       </div>
     </header>

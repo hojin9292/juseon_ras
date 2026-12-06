@@ -43,7 +43,7 @@ export function ResponseStep({ story, save, round }: { story: Story; save: Heart
       <div className="step-foot">
         <button className="btn btn-ghost" onClick={() => goStep('emotion')}>← 근거 분석</button>
         <span className={`foot-progress ${note.trim().length >= 16 ? 'done' : ''}`} aria-live="polite">
-          {candidate ? `✍️ ${Math.min(note.trim().length, 16)} / 16자` : '① 설계안 고르기'}
+          {candidate ? `${Math.min(note.trim().length, 16)} / 16자` : '설계안 고르기'}
         </span>
         <button className="btn btn-primary" disabled={!ready} onClick={() => candidate && chooseResponse(candidate.id)}>지도에서 배치 →</button>
       </div>

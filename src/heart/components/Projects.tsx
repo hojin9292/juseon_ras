@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGameState } from '../../game/useGame';
 import { Modal } from '../../ui/Modal';
+import { GameIcon } from '../../ui/GameIcon';
 import { BLUEPRINT_ART } from '../blueprintArt';
 import { CHAPTER_ART } from '../chapterArt';
 import { getChapter } from '../chapters';
@@ -73,7 +74,7 @@ export function ProjectsPanel() {
             {entries.map(({ project: entry, builds, done, unlocked }) => (
               <button key={entry.id} type="button" className="project-list-item" aria-pressed={!free && entry.id === project.id}
                 onClick={() => openProjects(entry.id)}>
-                <span className="project-list-icon" aria-hidden="true">{done ? '✓' : unlocked ? '◇' : '🔒'}</span>
+                <span className="project-list-icon" aria-hidden="true">{done ? '✓' : unlocked ? <GameIcon name="hammer" size={20} /> : '—'}</span>
                 <span>
                   <b>{entry.title}</b>
                   <small>{entry.place}</small>
@@ -82,7 +83,7 @@ export function ProjectsPanel() {
               </button>
             ))}
             <button type="button" className="project-list-item project-free-tab" aria-pressed={free} onClick={() => openProjects('free')}>
-              <span className="project-list-icon" aria-hidden="true">{freeUnlocked ? '✦' : '🔒'}</span>
+              <span className="project-list-icon" aria-hidden="true">{freeUnlocked ? <GameIcon name="map" size={20} /> : '—'}</span>
               <span>
                 <b>자유 설계</b>
                 <small>{freeUnlocked ? `설치한 시설 ${freeBuilds.length}개` : '프로젝트 3개 완성 후 열려요'}</small>

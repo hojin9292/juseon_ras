@@ -12,28 +12,28 @@ export const THEMES = {
     sand: ['#d8c19b', '#dfc9a5', '#d6c09a'],
     road: ['#92988f', '#979b92', '#91968d'],
     fleck: '#aab083', trees: ['green', 'pink', 'pine', 'yellow'],
-    sky: '#a5ae94', floor: '#a2ad8c', base: '#8d8264',
+    sky: '#d8e1d1', floor: '#cbd6bf', base: '#8d8264',
   },
   autumn: {
     grass: ['#b8a96f', '#bfae73', '#b2a46c', '#bcab71'],
     sand: ['#d7bc8f', '#ddc396', '#d3b98b'],
     road: ['#93918a', '#98958d', '#918e87'],
     fleck: '#c49a5a', trees: ['yellow', 'yellow', 'pink', 'pine'],
-    sky: '#b8ab8c', floor: '#ad9f7f', base: '#8a7559',
+    sky: '#e6dac1', floor: '#d9cbb1', base: '#8a7559',
   },
   summer: {
     grass: ['#95b06a', '#9ab56e', '#90ab66', '#97b26c'],
     sand: ['#e8d6aa', '#eddcb2', '#e4d1a3'],
     road: ['#8f968f', '#949a93', '#8e948c'],
     fleck: '#a7c27b', trees: ['green', 'pine', 'green', 'green'],
-    sky: '#9fc3c5', floor: '#93ad9a', base: '#86795d',
+    sky: '#cfe3df', floor: '#c3d7cc', base: '#86795d',
   },
   winter: {
     grass: ['#e6e9e4', '#eceee9', '#e1e5df', '#e9ebe6'],
     sand: ['#c9c1b2', '#cfc7b8', '#c5bdae'],
     road: ['#868b89', '#8b908d', '#848987'],
     fleck: '#d1d7d2', trees: ['snowy', 'snowy', 'pine', 'snowy'],
-    sky: '#c3cbd1', floor: '#cfd6d6', base: '#7f7a72',
+    sky: '#e1e8e7', floor: '#d5dfdc', base: '#7f7a72',
   },
 };
 export const themeOf = (city) => THEMES[city.theme] ?? THEMES.spring;

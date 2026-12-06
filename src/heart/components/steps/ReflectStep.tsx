@@ -8,7 +8,6 @@ import { draftReactions, revisitDesign, saveRound, useHeart } from '../../hooks/
 import { SaveError } from '../SaveError';
 import { SpeakButton } from './StoryStep';
 
-export const MOOD_ICON: Record<Reaction['mood'], string> = { warm: '😊', mixed: '😐', cool: '😟' };
 export const MOOD_LABEL: Record<Reaction['mood'], string> = { warm: '따뜻한 반응', mixed: '엇갈린 반응', cool: '서운한 반응' };
 
 /** ⑤ 주민 반응 확인 + 한 줄 성찰 */
@@ -32,16 +31,13 @@ export function ReflectStep({ story }: { story: Story }) {
             <span className="r-body">
               <b>{residentTitle(r.residentId)}</b> “{r.text}”
             </span>
-            <span className="r-mood" title={MOOD_LABEL[r.mood]}>
-              {MOOD_ICON[r.mood]}
-              <span className="sr-only">{MOOD_LABEL[r.mood]}</span>
-            </span>
+            <span className="r-mood">{MOOD_LABEL[r.mood]}</span>
           </li>
         ))}
       </ul>
       {unlocked && (
         <p className="notice">
-          💬 {unlocked.resident.title}에게도 할 말이 생겼어요. 성찰을 마치면 들어 볼 수 있어요.
+          {unlocked.resident.title}에게도 할 말이 생겼어요. 성찰을 마치면 들어 볼 수 있어요.
         </p>
       )}
       <label className="reflect-box">

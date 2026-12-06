@@ -27,7 +27,7 @@ function PinGate({ onUnlock }: { onUnlock: () => void }) {
 
   return (
     <div className="start-card">
-      <h1>👩‍🏫 교사 모드</h1>
+      <h1>교사 모드</h1>
       <p className="lead">{first ? '처음 사용할 PIN(숫자 4자리)을 정해 주세요.' : 'PIN을 입력해 주세요.'}</p>
       <label className="field">
         <span>PIN</span>
@@ -85,7 +85,7 @@ function Panel() {
 
   return (
     <div className="start-card teacher-panel">
-      <h1>👩‍🏫 교사 모드</h1>
+      <h1>교사 모드</h1>
 
       <section>
         <h2>플레이 방식</h2>
@@ -147,7 +147,7 @@ function Panel() {
         <p className="hint">‘선택으로 열림’ 사연은 학생의 트레이드오프 선택으로 열려요. 꺼 두면 열리지 않아요. 챕터 마지막 사연(나)은 항상 켜져 있어요.</p>
         {CHAPTERS.map((c) => (
         <fieldset key={c.id} className="toggle-group">
-        <legend>{c.icon} 챕터 {c.no} · {c.title} <small>({c.topics.join(' · ')})</small></legend>
+        <legend>챕터 {c.no} · {c.title} <small>({c.topics.join(' · ')})</small></legend>
         <div className="toggle-list">
           {toggles.filter((s) => s.chapter === c.id).map((s) => {
             const on = settings.enabled.includes(s.id);
@@ -199,11 +199,11 @@ function Panel() {
               setMsg(`${n}명의 기록을 파일로 저장했어요.`);
             }}
           >
-            💾 이 기기 학생 기록 일괄 내보내기
+            이 기기 학생 기록 일괄 내보내기
           </button>
           {resetStep === 0 && (
             <button className="btn btn-danger" disabled={count === 0} onClick={() => setResetStep(1)}>
-              🧹 기기 기록 초기화
+              기기 기록 초기화
             </button>
           )}
           {resetStep === 1 && (
@@ -245,7 +245,7 @@ function Panel() {
       </section>
 
       <button className="btn btn-ghost" onClick={() => gameStore.set({ screen: 'menu' })}>
-        🔒 잠그고 처음 화면으로
+        잠그고 처음 화면으로
       </button>
     </div>
   );

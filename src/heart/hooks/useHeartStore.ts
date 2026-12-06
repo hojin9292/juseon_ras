@@ -195,7 +195,7 @@ export function collectChapterStar() {
     return;
   }
   heartStore.set({ save: next, savedAt: Date.now() });
-  showToast('🌟 숨은 별 조각을 찾았어요!');
+  showToast('숨은 별 조각을 찾았어요!');
 }
 
 export function saveTrail(route: number[]): boolean {
@@ -221,7 +221,7 @@ export function refreshGuide() {
   }
   const minCost = Math.min(...story.responses.map((r) => r.cost));
   if (!play && save.energy < minCost) {
-    gameStore.set({ guide: '마음 에너지가 부족해요. 이전 주민 이야기를 돌아보며 성찰을 더 써 볼까요? (📔 마음 일기장)' });
+    gameStore.set({ guide: '마음 에너지가 부족해요. 이전 주민 이야기를 돌아보며 성찰을 더 써 볼까요? (마음 일기장)' });
     return;
   }
   if (chapterCompletedCount(save, currentChapter(save)) === 1 && !gameStore.get().city?.buildings.some((building) => building.project)) {
@@ -453,10 +453,10 @@ export function saveRound(text = '', exportOnly = false): boolean {
     energyFx: round.play ? null : { id: fxSeq, amount: reflectionBonus(text) },
     panel: story.final ? 'ending' : null,
   });
-  if (res.warn) showToast('⚠️ 저장 공간이 거의 찼어요(4MB). 기록 파일로 저장해 두세요.');
+  if (res.warn) showToast('저장 공간이 거의 찼어요(4MB). 기록 파일로 저장해 두세요.');
   else if (round.play) showToast(newSticker
-    ? `⭐ ${BLUEPRINTS[response.buildType].name} 스티커를 얻었어요!`
-    : `🎉 ${playLabel(story, response)} 완성!`);
+    ? `${BLUEPRINTS[response.buildType].name} 스티커를 얻었어요!`
+    : `${playLabel(story, response)} 완성!`);
   focusCamera(null);
   if (!story.final) refreshGuide();
   else gameStore.set({ guide: null });

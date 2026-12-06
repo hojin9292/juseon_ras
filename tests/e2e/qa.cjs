@@ -186,7 +186,7 @@ const noScroll = (page) => page.evaluate(() => { const m = document.querySelecto
     await page.locator('.chapter-chip').click();
     await page.locator('.chapter-item').nth(0).getByRole('button').click();
     const hudBack = (await page.locator('.hud').innerText()).replace(/\s+/g, ' ');
-    ok('7 챕터 잠김·이동·분리', lockedC2 && hudC2.includes('학교 앞 골목') && hudC2.includes('30') && markerC2.includes('수어') && cities.c1 >= 2 && cities.c2 === 0 && cities.theme === 'autumn' && hudBack.includes('강변 마을') && hudBack.includes(`💗 마음 에너지 ${e1}`),
+    ok('7 챕터 잠김·이동·분리', lockedC2 && hudC2.includes('학교 앞 골목') && hudC2.includes('30') && markerC2.includes('수어') && cities.c1 >= 2 && cities.c2 === 0 && cities.theme === 'autumn' && hudBack.includes('강변 마을') && hudBack.includes(`마음 에너지 ${e1}`),
       `순서대로 모드 C2 잠김=${lockedC2}, C2 HUD "${hudC2.slice(0, 30)}", 첫 주민 "${markerC2}", 마음 건물 C1 ${cities.c1}개 / C2 ${cities.c2}개, C2 테마 ${cities.theme}, 복귀 후 에너지 유지`);
     await page.evaluate(() => { const k = 'heartcity-admin:v1'; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.chapterMode = 'sequential'; localStorage.setItem(k, JSON.stringify(s)); });
     ok('9 콘솔 에러·경고 0', page._errors.length === 0, `${page._errors.length}건 ${page._errors.slice(0, 2).join(' | ')}`);

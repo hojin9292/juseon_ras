@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal } from '../../ui/Modal';
+import { GameIcon } from '../../ui/GameIcon';
 import { artworks, downloadGalleryPng, type Artwork } from '../gallery';
 import { openPanel, useHeart } from '../hooks/useHeartStore';
 import { ArtThumb } from './ArtThumb';
@@ -28,7 +29,7 @@ export function GallerySaveButton({ chapter, secondary, works, page }: {
         }
       }}
     >
-      {busy ? '만드는 중…' : page ? '🖼️ 이 페이지 이미지로 저장' : '🖼️ 갤러리 이미지로 저장'}
+      <GameIcon name="gallery" /> {busy ? '만드는 중…' : page ? '이 페이지 이미지로 저장' : '갤러리 이미지로 저장'}
     </button>
   );
 }
@@ -45,7 +46,7 @@ export function Gallery() {
   const pages = Math.ceil(works.length / perPage);
   const visible = works.slice((page - 1) * perPage, page * perPage);
   return (
-    <Modal title="🖼️ 나의 갤러리" size="xl" onClose={() => openPanel(null)}>
+    <Modal title="나의 갤러리" size="xl" onClose={() => openPanel(null)}>
       <div className="gallery">
         <ChapterTabs save={save} value={filter} onChange={(value) => { setFilter(value); setPage(1); }} />
         {works.length === 0 && <p className="hint">아직 작품이 없어요.</p>}
@@ -56,7 +57,7 @@ export function Gallery() {
               <figcaption>
                 <b>{w.residentTitle}</b>
                 <span>{w.responseLabel}</span>
-                {w.design.reason && <em>🎨 {w.design.reason}</em>}
+                {w.design.reason && <em>{w.design.reason}</em>}
               </figcaption>
             </figure>
           ))}

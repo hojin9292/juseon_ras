@@ -1,8 +1,9 @@
-import cityCover from './assets/city-cover.webp';
+import cityCover from './assets/ui/menu-cover.webp';
 import { gameStore, setReducedMotion } from './game/gameStore';
 import { useGameState } from './game/useGame';
 import { CHAPTER_ART } from './heart/chapterArt';
 import { CHAPTERS } from './heart/chapters';
+import { GameIcon } from './ui/GameIcon';
 import './menu.css';
 
 export function MainMenu() {
@@ -14,7 +15,7 @@ export function MainMenu() {
       <div className="menu-shell">
         <header className="menu-header">
           <div className="menu-brand">
-            <img src={`${import.meta.env.BASE_URL}city-icon.png`} alt="" width="36" height="36" />
+            <GameIcon name="cottage" size={38} />
             <span>마음 도시</span>
           </div>
           <div className="menu-settings">
@@ -30,9 +31,9 @@ export function MainMenu() {
 
         <main className="menu-main">
           <section className="menu-hero" aria-labelledby="menu-title">
-            <img className="menu-hero-art" src={cityCover} alt="" width="1740" height="580" />
+            <img className="menu-hero-art" src={cityCover} alt="" width="1296" height="1024" />
             <div className="menu-hero-copy">
-              <h1 id="menu-title">친구를 만나고<br />우리 마을을 꾸며요</h1>
+              <h1 id="menu-title">친구와 함께<br />마을을 꾸며요</h1>
               <p>열 동네에서 벽화를 그리고 이웃이 편히 갈 수 있는 길을 이어요.</p>
               <button className="btn btn-primary menu-start" onClick={start}>
                 마음 도시 시작하기 <span aria-hidden="true">→</span>

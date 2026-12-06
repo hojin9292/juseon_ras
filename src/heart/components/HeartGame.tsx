@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CityCanvas, type OverlayItem } from '../../game/CityCanvas';
+import { GameIcon } from '../../ui/GameIcon';
 import { setEndingCamera } from '../../game/gameStore';
 import { GuideBubble, Toast } from '../../game/Guide';
 import { useGameState } from '../../game/useGame';
@@ -32,7 +33,7 @@ import { HeartHud } from './HeartHud';
 import { ProjectPlacement, ProjectsPanel, ProjectStudio } from './Projects';
 import { PlayResult, StickerBook } from './PlayRound';
 import { TrailMission } from './TrailMission';
-import { MOOD_ICON, MOOD_LABEL } from './steps/ReflectStep';
+import { MOOD_LABEL } from './steps/ReflectStep';
 import { RoundModal } from './RoundModal';
 import { Tutorial } from './Tutorial';
 
@@ -65,10 +66,7 @@ function Bubble({ who, text, mood }: { who: string; text: string; mood?: Reactio
       </span>
       <span className="bubble-text">{text}</span>
       {mood && (
-        <span className="bubble-mood" title={MOOD_LABEL[mood]}>
-          {MOOD_ICON[mood]}
-          <span className="sr-only">{MOOD_LABEL[mood]}</span>
-        </span>
+        <span className="bubble-mood">{MOOD_LABEL[mood]}</span>
       )}
     </div>
   );
@@ -145,7 +143,7 @@ export function HeartGame() {
   if (play && !round && !panel && !projectActive && !save.foundStars?.includes(chapterId)) {
     overlays.push({
       id: 'chapter-star', tile: getChapter(chapterId).star, dy: 0,
-      node: <button type="button" className="chapter-star" aria-label="숨은 별 조각 줍기" onClick={collectChapterStar}>✦</button>,
+      node: <button type="button" className="chapter-star" aria-label="숨은 별 조각 줍기" onClick={collectChapterStar}><GameIcon name="star" size={29} /></button>,
     });
   }
   if (story && !round && !ending && !projectActive) {
@@ -238,10 +236,10 @@ export function HeartGame() {
         {round?.step === 'placing' && placing && (
           <div className="placing-banner" role="status">
             <span>
-              🏗️ <b>{placing.label}</b> — 반짝이는 칸을 눌러 놓아 주세요.
+              <GameIcon name="hammer" /> <b>{placing.label}</b> 반짝이는 칸을 눌러 놓아 주세요.
             </span>
             <button className="btn btn-secondary small" onClick={() => placeNearest()}>
-              {round.placed ? '가까운 빈 자리로 옮기기' : round.play ? '가까운 빈 자리에 놓기' : '⌨️ 가까운 빈 자리에 놓기'}
+              {round.placed ? '가까운 빈 자리로 옮기기' : '가까운 빈 자리에 놓기'}
             </button>
             <button className="btn btn-ghost small" onClick={() => cancelPlacing()}>
               {round.placed ? '원래 자리에 두기' : round.play ? '← 다시 고르기' : '← 다른 응답 고르기'}

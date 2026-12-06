@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import cityCover from '../../assets/city-cover.webp';
+import cityCover from '../../assets/ui/menu-cover.webp';
 import { gameStore } from '../../game/gameStore';
 import { MAX_PLAYERS, importBundle, listPlayers, parseBundle, playerExists, validateCode } from '../save';
 import { enterHeart } from '../hooks/useHeartStore';
@@ -73,7 +73,7 @@ export function HeartStart() {
     <div className="screen start-screen">
       <main className="start-card">
         <header className="heart-start-header">
-          <img src={cityCover} alt="" width="1740" height="580" />
+          <img src={cityCover} alt="" width="1296" height="1024" />
           <div>
             <h1>마음 도시</h1>
             <p>{play ? '친구를 만나고 나만의 동네를 만들어요' : '주민의 마음을 읽고, 공간으로 답하는 도시'}</p>
@@ -82,7 +82,7 @@ export function HeartStart() {
 
         <section aria-labelledby="new-h">
           <h2 id="new-h">새로 시작</h2>
-          {play && <button className="btn btn-primary" disabled={importing} onClick={startQuick}>▶ 바로 놀기</button>}
+          {play && <button className="btn btn-primary" disabled={importing} onClick={startQuick}>바로 놀기 <span aria-hidden="true">→</span></button>}
           <label className="field">
             <span>별명 (2~8자)</span>
             <input
@@ -99,10 +99,10 @@ export function HeartStart() {
             />
           </label>
           <p id="code-help" className="hint">
-            ⚠️ 실명 말고 별명으로 써 주세요. 기록은 이 기기에만 저장돼요.
+            실명 말고 별명으로 써 주세요. 기록은 이 기기에만 저장돼요.
           </p>
           <button className="btn btn-primary" disabled={importing} onClick={startNew}>
-            {overwrite ? '새로 시작 (기존 기록 삭제)' : '새로 시작 ✨'}
+            {overwrite ? '새로 시작 (기존 기록 삭제)' : '새로 시작'}
           </button>
         </section>
 
@@ -139,7 +139,7 @@ export function HeartStart() {
             }}
           />
           <button className="btn btn-secondary" disabled={importing} onClick={() => fileRef.current?.click()}>
-            {importing ? '기록 읽는 중…' : '📂 기록 파일(.json) 고르기'}
+            {importing ? '기록 읽는 중…' : '기록 파일(.json) 고르기'}
           </button>
         </section>
 

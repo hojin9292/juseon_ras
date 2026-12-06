@@ -41,10 +41,10 @@ export function makeCityScene(canvas, onContextLost) {
   renderer.shadowMap.autoUpdate = false;
 
   const scene = new T.Scene();
-  scene.background = new T.Color('#a5ae94');
+  scene.background = new T.Color('#d8e1d1');
   setCityLights(scene);
   // 챕터마다 바닥색이 바뀌므로 공유 재질(paint) 대신 전용 재질을 쓴다
-  const floor = new T.Mesh(floorGeometry, new T.MeshStandardMaterial({ color: '#a2ad8c', roughness: .83 }));
+  const floor = new T.Mesh(floorGeometry, new T.MeshStandardMaterial({ color: '#cbd6bf', roughness: .83 }));
   floor.position.y = -.70;
   floor.receiveShadow = true;
   scene.add(floor);

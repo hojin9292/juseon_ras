@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { buildingName } from './buildings';
+import { GameIcon } from '../ui/GameIcon';
 import { FacilityInfo, facilityOverlays } from './FacilityLabels';
 import { allowedTiles, buildingAt, nearestAllowedTile, tileAt } from './city';
 import { showToast } from './gameStore';
@@ -474,10 +475,10 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
         )}
         <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.min(2.3, viewRef.current.zoom * 1.2) }; }} aria-label="지도 확대">+</button>
         <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.max(.7, viewRef.current.zoom / 1.2) }; }} aria-label="지도 축소">−</button>
-        <button type="button" onClick={() => { viewRef.current = defaultView; }} aria-label="지도 시점 초기화">⌂</button>
+        <button type="button" onClick={() => { viewRef.current = defaultView; }} aria-label="지도 시점 초기화"><GameIcon name="cottage" size={21} /></button>
         <button type="button" className="facility-toggle" aria-pressed={showFacilities} onClick={() => setShowFacilities(!showFacilities)}>시설 이름</button>
         <button type="button" title="도시 사진 저장" aria-label="도시 사진 저장" disabled={!!placing}
-          onClick={() => { pendingPhoto.current = true; }}>📷</button>
+          onClick={() => { pendingPhoto.current = true; }}><GameIcon name="camera" size={22} /></button>
         {threeAvailable && <button type="button" onClick={() => setThreePreferred((previous) => !previous)} aria-label={useThree ? '2D 지도로 보기' : '3D 지도로 보기'}>{useThree ? '2D' : '3D'}</button>}
       </div>
       <div className="overlay-layer">

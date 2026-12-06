@@ -1,7 +1,14 @@
 import { BASE_BUILDINGS, HEART_LOOKS } from './buildings';
+import { gameIconUrl } from '../ui/GameIcon';
+import factoryArt from '../assets/facilities/factory.webp';
+import powerArt from '../assets/facilities/power.webp';
+import sewageArt from '../assets/facilities/sewage.webp';
+import waterArt from '../assets/facilities/water.webp';
 import type { Building, CityState, CityTheme, Tile } from './types';
 
 export const T = 48; // 타일 한 칸의 월드 픽셀 크기
+
+const BASE_ART: Record<string, string> = { house: gameIconUrl('cottage'), factory: factoryArt, power: powerArt, sewage: sewageArt, water: waterArt };
 
 const imageCache = new Map<string, HTMLImageElement>();
 /** dataUrl 텍스처를 Image로 캐시. 로드 전에는 null */
@@ -32,10 +39,10 @@ const THEME_TILES: Record<string, Partial<Record<string, string>>> = {
 };
 
 export const THEME_BACKDROP: Record<CityTheme, string> = {
-  spring: '#97a68c',
-  autumn: '#ad9d7d',
-  summer: '#8daaa0',
-  winter: '#bcc9ca',
+  spring: '#d9e2d1',
+  autumn: '#e9dec7',
+  summer: '#d2e3df',
+  winter: '#e1e8e7',
 };
 
 export interface DrawOptions {
@@ -51,6 +58,10 @@ export function drawCity(ctx: CanvasRenderingContext2D, city: CityState, o: Draw
     ? city.tiles[y * city.width + x] : null;
   const schools = city.theme === 'autumn' ? city.buildings.filter(({ type }) => type === 'school') : [];
   const school = schools[Math.floor(schools.length / 2)];
+  ctx.fillStyle = '#24352b24';
+  ctx.fillRect(-5, 7, city.width * T + 10, city.height * T + 5);
+  ctx.fillStyle = '#a2906e';
+  ctx.fillRect(0, 5, city.width * T, city.height * T + 2);
   // 1) 바닥 타일
   for (let y = 0; y < city.height; y++) {
     for (let x = 0; x < city.width; x++) {
@@ -61,7 +72,7 @@ export function drawCity(ctx: CanvasRenderingContext2D, city: CityState, o: Draw
       ctx.fillRect(px, py, T, T);
       if (t === 'grass') {
         if ((x + y) % 2 === 0) {
-          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillStyle = 'rgba(255,255,255,0.035)';
           ctx.fillRect(px, py, T, T);
         }
         ctx.fillStyle = city.theme === 'winter' ? '#fff8' : '#65744a3b';
@@ -71,13 +82,14 @@ export function drawCity(ctx: CanvasRenderingContext2D, city: CityState, o: Draw
           ctx.fillRect(px + dx, py + dy, 3, 1.5);
         }
       }
-      if (t === 'river') {
-        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      if (t === 'river' && (x + y) % 3 !== 1) {
+        ctx.strokeStyle = 'rgba(222,244,226,0.32)';
         ctx.lineWidth = 2;
-        const off = o.reducedMotion ? 0 : Math.sin(o.time / 700 + x * 0.6) * 4;
+        const ripple = (x * 13 + y * 7) % 22;
+        const off = ripple + (o.reducedMotion ? 0 : Math.sin(o.time / 700 + x * 0.6) * 3);
         ctx.beginPath();
-        ctx.moveTo(px + 6, py + T / 2 + off);
-        ctx.quadraticCurveTo(px + T / 2, py + T / 2 - 6 + off, px + T - 6, py + T / 2 + off);
+        ctx.moveTo(px + 7, py + 10 + off);
+        ctx.quadraticCurveTo(px + T / 2, py + 6 + off, px + T - 9, py + 10 + off);
         ctx.stroke();
       }
       if (t === 'road') {
@@ -188,12 +200,17 @@ function drawBuilding(ctx: CanvasRenderingContext2D, bd: Building, o: DrawOption
 
 function drawBase(ctx: CanvasRenderingContext2D, bd: Building, px: number, py: number) {
   const def = BASE_BUILDINGS[bd.type];
+  const art = getTexture(BASE_ART[bd.type]);
+  if (art) {
+    ctx.drawImage(art, px - 4, py - 13, T + 8, T + 8);
+    return;
+  }
   if (bd.type === 'dark-alley') {
-    ctx.fillStyle = 'rgba(30,30,50,0.55)';
+    ctx.fillStyle = '#566052';
     ctx.fillRect(px, py, T, T);
-    ctx.font = '18px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🌑', px + T / 2, py + T / 2 + 6);
+    ctx.fillStyle = '#746d59';
+    ctx.fillRect(px + 3, py + 5, 9, T - 10);
+    ctx.fillRect(px + T - 12, py + 5, 9, T - 10);
     return;
   }
   if (bd.type === 'stairs-park') {
@@ -201,17 +218,13 @@ function drawBase(ctx: CanvasRenderingContext2D, bd: Building, px: number, py: n
     ctx.fillRect(px + 1, py + 1, T - 2, T - 2);
     ctx.fillStyle = '#9A9A9A';
     for (let i = 0; i < 4; i++) ctx.fillRect(px + 6, py + T - 10 - i * 5, T - 12, 3);
-    ctx.font = '20px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🌳', px + T / 2, py + 22);
+    drawTextureOn(ctx, gameIconUrl('seedling'), px + 10, py - 6, 28, 28);
     return;
   }
   if (bd.type === 'park') {
     ctx.fillStyle = def.color;
     ctx.fillRect(px + 2, py + 2, T - 4, T - 4);
-    ctx.font = '24px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('🌳', px + T / 2, py + T / 2 + 8);
+    drawTextureOn(ctx, gameIconUrl('shrub'), px + 4, py + 4, 40, 40);
     return;
   }
   const h = Math.round(def.height * T * 0.6) + 8;
@@ -224,9 +237,7 @@ function drawBase(ctx: CanvasRenderingContext2D, bd: Building, px: number, py: n
       ctx.fillRect(f.fx + 5 + c * 11, f.fy + 4 + r * 12, 6, 6);
     }
   }
-  ctx.font = '16px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(def.emoji, px + T / 2, f.top + 22);
+  if (bd.type === 'greenhouse') drawTextureOn(ctx, gameIconUrl('flower'), px + 15, f.top + 3, 18, 18);
 }
 
 function drawHeart(ctx: CanvasRenderingContext2D, bd: Building, px: number, py: number, o: DrawOptions) {
@@ -326,9 +337,7 @@ function drawHeartBody(ctx: CanvasRenderingContext2D, bd: Building, px: number, 
       ctx.moveTo(px + 6, py + T - 10);
       ctx.lineTo(px + T - 6, py + 16);
       ctx.stroke();
-      ctx.font = '14px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('♿', px + T - 14, py + T - 12);
+      drawTextureOn(ctx, gameIconUrl('ramp'), px + T - 25, py + T - 26, 22, 22);
       break;
     }
     case 'play': {

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import { Modal } from '../../ui/Modal';
+import { GameIcon, type IconName } from '../../ui/GameIcon';
 import { CHAPTER_ART } from '../chapterArt';
 import { getChapter } from '../chapters';
 import { openPanel, saveTrail, useHeart } from '../hooks/useHeartStore';
@@ -12,6 +13,7 @@ import './trail.css';
 
 const DIRECTIONS: Record<number, string> = { [-TRAIL_WIDTH]: 'north', [TRAIL_WIDTH]: 'south', [-1]: 'west', [1]: 'east' };
 const ARROWS: Record<string, number> = { ArrowUp: -TRAIL_WIDTH, ArrowDown: TRAIL_WIDTH, ArrowLeft: -1, ArrowRight: 1 };
+const TERRAIN_ART: Partial<Record<keyof typeof TRAIL_CELLS, IconName>> = { S: 'signpost', G: 'destination', '#': 'shrub' };
 
 export function TrailMission() {
   const save = useHeart((state) => state.save);
@@ -62,27 +64,29 @@ export function TrailMission() {
   }
 
   return (
-    <Modal title={trail.title} size="md" className="trail-modal" onClose={() => openPanel(null)}>
+    <Modal title={trail.title} size="lg" className="trail-modal" onClose={() => openPanel(null)}>
       <div className="trail-mission">
-        <header className="trail-friend">
-          <img className="trail-scene" src={CHAPTER_ART[chapter.id]} alt="" />
-          <div className="trail-quote">
-            <ResidentPortrait avatar={trail.avatar} />
-            <p>{trail.request}</p>
-            <SpeakButton text={trail.request} label="듣기" />
-          </div>
-        </header>
-        <ul className="trail-key" aria-label="찾아갈 곳">
-          <li><span aria-hidden="true">👋</span> 출발</li>
-          <li className={visited ? 'done' : ''}><span aria-hidden="true">{visited ? '✓' : '◆'}</span> {trail.checkpoint}</li>
-          <li className={reached ? 'done' : ''}><span aria-hidden="true">{reached ? '✓' : '🏁'}</span> {trail.goal}</li>
-          <li className="hazard"><span aria-hidden="true">{trail.hazardIcon}</span> {trail.hazard} 피하기</li>
-        </ul>
+        <div className="trail-brief">
+          <header className="trail-friend">
+            <img className="trail-scene" src={CHAPTER_ART[chapter.id]} alt="" />
+            <div className="trail-quote">
+              <ResidentPortrait avatar={trail.avatar} />
+              <p>{trail.request}</p>
+              <SpeakButton text={trail.request} label="듣기" />
+            </div>
+          </header>
+          <ul className="trail-key" aria-label="찾아갈 곳">
+            <li><GameIcon name="signpost" /> 출발</li>
+            <li className={visited ? 'done' : ''}><GameIcon name={trail.checkpointArt} /> {trail.checkpoint}</li>
+            <li className={reached ? 'done' : ''}><GameIcon name="destination" /> {trail.goal}</li>
+            <li className="hazard"><GameIcon name={trail.hazardArt} /> {trail.hazard} 피하기</li>
+          </ul>
+        </div>
         <div className="trail-grid" role="group" aria-label="마을 길 지도">
           {trail.rows.join('').split('').map((_, index) => {
             const cell = trailCell(trail, index)!;
-            const entry = TRAIL_CELLS[cell];
-            const label = cell === 'C' ? trail.checkpoint : cell === 'G' ? trail.goal : cell === 'X' ? trail.hazard : entry.name;
+            const label = cell === 'C' ? trail.checkpoint : cell === 'G' ? trail.goal : cell === 'X' ? trail.hazard : TRAIL_CELLS[cell];
+            const art = hint === index ? 'footsteps' : cell === 'C' ? trail.checkpointArt : cell === 'X' ? trail.hazardArt : TERRAIN_ART[cell];
             const position = path.indexOf(index);
             const previous = position > 0 ? path[position - 1] : undefined;
             const next = position >= 0 ? path[position + 1] : undefined;
@@ -95,18 +99,18 @@ export function TrailMission() {
                 onClick={() => choose(index)} onKeyDown={(event) => moveFocus(event, index)}>
                 {previous !== undefined && <span aria-hidden="true" className={`trail-link ${DIRECTIONS[previous - index]}`} />}
                 {next !== undefined && <span aria-hidden="true" className={`trail-link ${DIRECTIONS[next - index]}`} />}
-                <span className="trail-symbol" aria-hidden="true">{hint === index ? '👣' : cell === 'X' ? trail.hazardIcon : entry.symbol || (position >= 0 ? '•' : '')}</span>
+                <span className="trail-symbol" aria-hidden="true">{art ? <GameIcon name={art} size={46} /> : position >= 0 && <span className="trail-stone" />}</span>
               </button>
             );
           })}
         </div>
         <div className={`trail-status${reached ? ' success' : ''}`} role="status">
-          {stored && <b>🏅 길잡이 배지 획득!</b>}
+          {stored && <b><GameIcon name="medal" /> 길잡이 배지 획득!</b>}
           {reached ? trail.lesson : (notice || '반짝이는 옆 칸을 눌러 길을 이어요.')}
         </div>
         <SaveError />
         <footer className="trail-actions">
-          {!reached && <button type="button" className="btn btn-secondary" onClick={showHint}>👣 한 칸 힌트</button>}
+          {!reached && <button type="button" className="btn btn-secondary" onClick={showHint}><GameIcon name="footsteps" size={22} /> 한 칸 힌트</button>}
           {path.length > 1 && !stored && <button type="button" className="btn btn-ghost"
             onClick={() => reset(path.slice(0, -1))}>한 칸 되돌리기</button>}
           {path.length > 1 && <button type="button" className="btn btn-ghost" onClick={() => reset([start])}>

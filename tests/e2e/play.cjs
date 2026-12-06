@@ -91,6 +91,7 @@ async function run() {
     mkdirSync(out, { recursive: true });
     await page.goto(url);
     assert.equal(await page.locator('.chapter-card').count(), 10);
+    await page.locator('.menu-hero-art').evaluate((img) => img.decode());
     await page.getByRole('button', { name: /마음 도시 시작하기/ }).click();
     await page.getByRole('button', { name: /바로 놀기/ }).tap();
     await page.getByRole('button', { name: '시작하기', exact: true }).tap();
@@ -98,6 +99,10 @@ async function run() {
     const openTrail = page.getByRole('button', { name: '길 잇기' });
     await openTrail.tap();
     const trail = page.getByRole('dialog', { name: '쉬어 가는 강변길' });
+    await trail.locator('img.game-icon').evaluateAll((images) => {
+      if (!images.length) throw new Error('길 잇기 그림을 찾을 수 없어요.');
+      return Promise.all(images.map((img) => img.decode()));
+    });
     const tiles = trail.getByRole('group', { name: '마을 길 지도' });
     await tiles.locator('[data-tile="0"]').press('ArrowRight');
     await page.keyboard.press('Enter');

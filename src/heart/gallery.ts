@@ -4,6 +4,7 @@ import { getStory } from './stories';
 import { findResponse } from './storyEngine';
 import { PROJECT_BY_ID } from './projects';
 import { loadAllCities } from './save';
+import { playLabel } from './play';
 import type { HeartSave, RoundDesign } from './types';
 
 export interface Artwork {
@@ -23,7 +24,7 @@ export function artworks(save: HeartSave, chapter?: string): Artwork[] {
       design: r.design,
       key: `story-${index}`,
       residentTitle: story?.final ? '나의 마음 공간' : residentTitle(story?.resident.id ?? ''),
-      responseLabel: resp?.label ?? '',
+      responseLabel: story && resp ? (r.play ? playLabel(story, resp) : resp.label.replace(/^[^가-힣A-Za-z0-9"']+\s*/u, '')) : '',
     }];
   });
   const projectWorks = Object.entries(loadAllCities(save.playerCode)).flatMap(([id, city]) => {
@@ -81,11 +82,11 @@ export async function buildGalleryPng(save: HeartSave, chapter?: string, works =
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = '#FFF9F2';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#3D2C4E';
+  ctx.fillStyle = '#304a3c';
   ctx.font = 'bold 56px "Noto Sans KR", sans-serif';
   ctx.textAlign = 'left';
   const ch = chapter ? getChapter(chapter) : null;
-  ctx.fillText(`💗 마음 도시 갤러리 · ${save.playerCode}`, 70, 110);
+  ctx.fillText(`마음 도시 갤러리 · ${save.playerCode}`, 70, 110);
   ctx.font = '28px "Noto Sans KR", sans-serif';
   ctx.fillStyle = '#6D597A';
   ctx.fillText(`${ch ? `챕터 ${ch.no} · ${ch.title} · ` : ''}만든 마음 공간 ${works.length}곳`, 72, 160);
@@ -121,7 +122,7 @@ export async function buildGalleryPng(save: HeartSave, chapter?: string, works =
         ctx.fillRect(x + 15 + k * sw, y + 15, sw, artH - 20);
       });
     }
-    ctx.fillStyle = '#3D2C4E';
+    ctx.fillStyle = '#304a3c';
     ctx.font = `bold ${cols > 4 ? 19 : 24}px "Noto Sans KR", sans-serif`;
     ctx.fillText(wrapText(ctx, w.residentTitle, cellW - 30)[0] ?? '', x + 15, y + artH + 30);
     ctx.font = `${cols > 4 ? 16 : 20}px "Noto Sans KR", sans-serif`;

@@ -1,5 +1,6 @@
 import { HojinMessage } from '../../game/Guide';
 import { Modal } from '../../ui/Modal';
+import { GameIcon } from '../../ui/GameIcon';
 import { CHAPTER_ART } from '../chapterArt';
 import { CHAPTERS, getChapter } from '../chapters';
 import { districtProjects, projectBuilds } from '../projects';
@@ -18,7 +19,7 @@ export function ChapterMap() {
   const current = currentChapter(save);
   const cities = loadAllCities(save.playerCode);
   return (
-    <Modal title="📚 챕터 지도" size="lg" onClose={() => openPanel(null)}>
+    <Modal title="챕터 지도" size="lg" onClose={() => openPanel(null)}>
       <div className="chapter-map">
         <SaveError />
         <p className="hint">동네마다 다른 이웃과 이야기가 기다리고 있어요. 챕터를 바꿔도 기록은 그대로 남아요.</p>
@@ -41,16 +42,16 @@ export function ChapterMap() {
                   <strong>{c.title}</strong>
                   <span className="chapter-item-summary">{c.summary}</span>
                   <span className="chapter-item-state">
-                    {done ? '✅ 이야기 완료' : !open ? '앞 챕터를 마치면 열려요' : heard > 0 ? `이야기 ${heard}개 들음` : `이야기 ${base}~${all.length}개`}
+                    {done ? '이야기 완료' : !open ? '앞 챕터를 마치면 열려요' : heard > 0 ? `이야기 ${heard}개 들음` : `이야기 ${base}~${all.length}개`}
                     {open && <> · 프로젝트 {completeProjects}/{projects.length}</>}
-                    {settings.roundMode === 'play' && save.trailRoutes?.[c.id] && <> · 🏅 길잡이</>}
+                    {settings.roundMode === 'play' && save.trailRoutes?.[c.id] && <> · <GameIcon name="medal" size={18} /> 길잡이</>}
                   </span>
                 </div>
                 {here ? (
                   <button className="btn btn-secondary" onClick={() => openPanel(null)}>지금 여기 ✓</button>
                 ) : (
                   <button className="btn btn-primary" disabled={!open} onClick={() => goChapter(c.id)}>
-                    {!open ? '🔒 잠김' : done ? '다시 둘러보기' : heard > 0 ? '이어하기 →' : '떠나기 →'}
+                    {!open ? '잠김' : done ? '다시 둘러보기' : heard > 0 ? '이어하기 →' : '떠나기 →'}
                   </button>
                 )}
               </li>
@@ -73,7 +74,7 @@ export function ChapterIntro() {
       <div className="tutorial">
         <div className="chapter-intro-banner">
           <img src={CHAPTER_ART[c.id]} alt="" width="600" height="400" />
-          <b><span aria-hidden="true">{c.icon}</span> {c.season}</b>
+          <b>{c.season}</b>
         </div>
         <HojinMessage pose="reading">
           <div className="tut-lines">
@@ -89,7 +90,7 @@ export function ChapterIntro() {
         </ul>}
         <SaveError />
         <div className="step-foot">
-          <button className="btn btn-ghost" onClick={() => { if (finishChapterIntro()) openPanel('chapters'); }}>📚 챕터 지도</button>
+          <button className="btn btn-ghost" onClick={() => { if (finishChapterIntro()) openPanel('chapters'); }}><GameIcon name="map" /> 챕터 지도</button>
           <button className="btn btn-primary" data-autofocus onClick={() => finishChapterIntro()}>
             동네 둘러보기 →
           </button>

@@ -4,9 +4,10 @@ import {
   type Artwork, type ArtSurface, type Colors, type Composition, type Mark, type Motif, type Point, type StudioDraft, type Tool,
 } from '../artStudio';
 import type { RoundDesign } from '../types';
+import { GameIcon, type IconName } from '../../ui/GameIcon';
 import './studio.css';
 
-const TOOLS: [Tool, string][] = [
+const TOOLS: [Tool, string, IconName?][] = [
   ['pen', '펜'], ['marker', '마커'], ['eraser', '지우개'], ['line', '직선'], ['ellipse', '타원'], ['text', '문자'],
 ];
 const ROLES = ['바탕색', '보조색', '강조색'];
@@ -20,8 +21,8 @@ interface History {
   future: Artwork[];
 }
 const HISTORY_LIMIT = 24;
-const PLAY_TOOLS: [Tool, string][] = [['pen', '🖍 크레용'], ['marker', '🖌 물감'], ['eraser', '지우개']];
-const STAMPS = [['별', '★'], ['하트', '♥'], ['꽃', '✿'], ['잎', '❧']] as const;
+const PLAY_TOOLS: [Tool, string, IconName][] = [['pen', '크레용', 'crayon'], ['marker', '물감', 'paintbrush'], ['eraser', '지우개', 'eraser']];
+const STAMPS = [['별', '★', 'star'], ['하트', '♥', 'heart'], ['꽃', '✿', 'daisy'], ['잎', '❧', 'sprig']] as const;
 const CRAYONS = [['빨강', '#bc324d'], ['주황', '#b2511d'], ['노랑', '#f7bb32'], ['초록', '#267657'], ['파랑', '#2457a6'], ['보라', '#79469a'], ['하양', '#fffdf4']] as const;
 const PLAY_BACKGROUNDS: { name: string; colors: Colors; composition: Composition }[] = [
   { name: '초록 물결', colors: PALETTES[0].colors, composition: { motif: 'contours', seed: 47, density: 2 } },
@@ -235,14 +236,14 @@ export function DesignEditor({
       <div className="studio-layout">
         <div className="studio-workspace">
           <div className="studio-toolbar" role="group" aria-label="그리기 도구">
-            {(play ? PLAY_TOOLS : TOOLS).map(([id, label]) => (
+            {(play ? PLAY_TOOLS : TOOLS).map(([id, label, art]) => (
               <button key={id} type="button" className="studio-button" aria-pressed={tool === id} onClick={() => setTool(id)}
-                onPointerUp={play ? (event) => selectFromTouch(event, () => setTool(id)) : undefined}>{label}</button>
+                onPointerUp={play ? (event) => selectFromTouch(event, () => setTool(id)) : undefined}>{art && <GameIcon name={art} size={22} />} {label}</button>
             ))}
-            {play && STAMPS.map(([name, symbol]) => (
+            {play && STAMPS.map(([name, symbol, art]) => (
               <button key={name} type="button" className="studio-button stamp-tool" aria-label={`${name} 도장`}
                 aria-pressed={tool === 'stamp' && stamp === symbol} onClick={() => selectStamp(symbol)}
-                onPointerUp={(event) => selectFromTouch(event, () => selectStamp(symbol))}>{symbol}</button>
+                onPointerUp={(event) => selectFromTouch(event, () => selectStamp(symbol))}><GameIcon name={art} size={25} /></button>
             ))}
           </div>
           {play && <div className="studio-toolbar studio-swatches" role="group" aria-label="색 고르기">

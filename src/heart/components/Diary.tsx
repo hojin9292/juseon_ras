@@ -79,7 +79,7 @@ export function Diary() {
   if (!save) return null;
   const shown = save.rounds.filter((r) => inFilter(r.storyId, filter)).length;
   return (
-    <Modal title={play ? '📔 내 기록' : '📔 마음 일기장'} size="xl" onClose={() => openPanel(null)}>
+    <Modal title={play ? '내 기록' : '마음 일기장'} size="xl" onClose={() => openPanel(null)}>
       <div className="diary">
         <ChapterTabs save={save} value={filter} onChange={setFilter} />
         {shown === 0 && <p className="hint">아직 들은 이야기가 없어요. 지도에서 주민 이름표를 눌러 보세요.</p>}
@@ -109,12 +109,12 @@ export function Diary() {
                 {r.hypothesisIdx !== undefined && <p className="diary-reason">가설 · {BRIEFS[r.storyId]?.readings[r.hypothesisIdx]?.claim}</p>}
                 {r.decisionNote && <p className="diary-reason">판단 · {r.decisionNote}</p>}
                 <ArtThumb design={r.design} alt={`${story?.resident.title}에게 만든 작품`} />
-                {r.design.reason && <p className="diary-reason">🎨 {r.design.reason}</p>}
-                {r.reflection && <p className="diary-reflection">✍️ {r.reflection}</p>}
-                {r.supplement && <p className="diary-reflection supplement">➕ {r.supplement}</p>}
+                {r.design.reason && <p className="diary-reason">{r.design.reason}</p>}
+                {r.reflection && <p className="diary-reflection">{r.reflection}</p>}
+                {r.supplement && <p className="diary-reflection supplement">{r.supplement}</p>}
                 {!play && !r.play && !r.supplement && editing !== i && (
                   <button className="btn btn-secondary small" onClick={() => { setEditing(i); setText(''); }}>
-                    한 줄 덧붙이기 (💗+5)
+                    한 줄 덧붙이기 (에너지 +5)
                   </button>
                 )}
                 {editing === i && (
@@ -155,7 +155,7 @@ export function Diary() {
               if (city) exportPlayer(save, city);
             }}
           >
-            💾 내 기록 파일로 저장
+            내 기록 파일로 저장
           </button>
         </div>
       </div>

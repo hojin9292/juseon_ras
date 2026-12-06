@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Modal } from '../../ui/Modal';
+import { GameIcon } from '../../ui/GameIcon';
 import { CHAPTERS, getChapter } from '../chapters';
 import { getStory } from '../stories';
 import { allChaptersDone, chapterRounds, currentChapter, getWeather, isChapterOpen, nextChapterId } from '../storyEngine';
@@ -34,7 +35,7 @@ export function EndingCard() {
   rounds.forEach((r) => { if (r.emotion) counts.set(r.emotion, (counts.get(r.emotion) ?? 0) + 1); });
   const topEmotion = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   return (
-    <Modal title={everything ? '🌈 마음 도시가 모두 완성되었어요' : `${chapter.icon} 챕터 ${chapter.no} · ${chapter.title} 완성!`} size="md" className="ending-card">
+    <Modal title={everything ? '마음 도시가 모두 완성되었어요' : `챕터 ${chapter.no} · ${chapter.title} 완성!`} size="md" className="ending-card">
       <div className="ending">
         <p className="ending-stats">
           {chapter.outro}
@@ -45,11 +46,11 @@ export function EndingCard() {
           </small>
         </p>
         {play ? (
-          <button className="btn btn-secondary" onClick={() => setShowStickers(true)}>⭐ 모은 스티커 {earnedStickers(save).size}개 보기</button>
+          <button className="btn btn-secondary" onClick={() => setShowStickers(true)}><GameIcon name="star" /> 모은 스티커 {earnedStickers(save).size}개 보기</button>
         ) : <ul className="ending-chips" aria-label="여정 요약">
-          <li>💗 마음 에너지 <b>{energy}</b></li>
-          <li>{weather.icon} 동네 날씨 <b>{weather.label}</b></li>
-          {topEmotion && <li>🔎 가장 자주 읽은 감정 <b>{topEmotion}</b></li>}
+          <li><GameIcon name="heart" size={20} /> 마음 에너지 <b>{energy}</b></li>
+          <li>동네 날씨 <b>{weather.label}</b></li>
+          {topEmotion && <li>가장 자주 읽은 감정 <b>{topEmotion}</b></li>}
         </ul>}
         <ul className="ending-mosaic" aria-label="이 챕터에서 만든 마음 공간들">
           {rounds.map((r, i) => (
@@ -63,7 +64,7 @@ export function EndingCard() {
         {everything && (
           <ol className="ending-journey" aria-label="열 동네의 여정">
             {CHAPTERS.map((c) => (
-              <li key={c.id}>{c.icon} {c.title}</li>
+              <li key={c.id}>{c.title}</li>
             ))}
           </ol>
         )}
@@ -71,19 +72,19 @@ export function EndingCard() {
         <div className="row-gap center wrap">
           {canGoNext && nextChapter && (
             <button className="btn btn-primary" data-autofocus onClick={() => goChapter(nextChapter.id)}>
-              {nextChapter.icon} 다음 챕터: {nextChapter.title} →
+              다음 챕터: {nextChapter.title} →
             </button>
           )}
           <GallerySaveButton chapter={chapter.id} secondary={canGoNext} />
           <button className="btn project-hud-button" onClick={() => openProjects()}>
-            ◇ 동네 프로젝트 계속하기
+            <GameIcon name="hammer" /> 동네 프로젝트 계속하기
           </button>
           <button className="btn btn-secondary" onClick={() => openPanel(null)}>
-            🏙️ 동네 둘러보기
+            <GameIcon name="map" /> 동네 둘러보기
           </button>
           {!confirm ? (
             <button className="btn btn-ghost" onClick={() => setConfirm(true)}>
-              🔄 이 챕터 다시 하기
+              이 챕터 다시 하기
             </button>
           ) : (
             <span className="confirm">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGameState } from '../../../game/useGame';
 import { ResidentPortrait } from '../ResidentPortrait';
+import { GameIcon } from '../../../ui/GameIcon';
 import type { Story } from '../../types';
 import { closeRound, goStep } from '../../hooks/useHeartStore';
 
@@ -19,7 +20,7 @@ export function SpeakButton({ text, label = '읽어 주기' }: { text: string; l
   if (!canSpeak) return null;
   return (
     <button className="btn btn-ghost" onClick={() => speak(text)} aria-label={`${label}: ${text.slice(0, 20)}`}>
-      🔊 {label}
+      <GameIcon name="speaker" size={21} /> {label}
     </button>
   );
 }
@@ -61,7 +62,7 @@ export function StoryStep({ story }: { story: Story }) {
           <SpeakButton text={story.text.join(' ')} />
           {!done && (
             <button className="btn btn-ghost" onClick={() => setShown(story.text.length)}>
-              ⏭ 건너뛰기
+              건너뛰기
             </button>
           )}
           <button className="btn btn-primary" disabled={!done} onClick={() => goStep('emotion')}>

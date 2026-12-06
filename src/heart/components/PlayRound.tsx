@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { tileAt } from '../../game/city';
 import { useGameState } from '../../game/useGame';
 import { Modal } from '../../ui/Modal';
+import { GameIcon } from '../../ui/GameIcon';
 import { BLUEPRINT_ART } from '../blueprintArt';
 import { CHAPTERS } from '../chapters';
 import { chooseResponse, moveRoundBuilding, saveRound, useHeart } from '../hooks/useHeartStore';
@@ -45,7 +46,8 @@ export function PlayResult({ reactions }: { reactions: Reaction[] }) {
   const reaction = reactions[index];
   const nearby = city && placed ? [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => tileAt(city, placed.x + dx, placed.y + dy)) : [];
   const nearRoad = nearby.some((tile) => tile === 'road' || tile === 'bridge');
-  const place = nearRoad ? '🛤 큰길 바로 옆이에요.' : nearby.includes('river') ? '🌊 물가 옆이에요.' : '📍 큰길에서 조금 들어온 자리예요.';
+  const nearWater = nearby.includes('river');
+  const place = nearRoad ? '큰길 바로 옆이에요.' : nearWater ? '물가 옆이에요.' : '큰길에서 조금 들어온 자리예요.';
   return (
     <aside className="continue-dock play-finish" aria-label="이웃의 반응">
       {reaction && <div className="play-result-reaction" aria-live="polite">
@@ -53,7 +55,7 @@ export function PlayResult({ reactions }: { reactions: Reaction[] }) {
         <p><b>{RESIDENTS[reaction.residentId]?.title ?? '이웃'}</b>{reaction.text}</p>
         <SpeakButton text={reaction.text} label="듣기" />
       </div>}
-      <p className="play-result-place">{place}</p>
+      <p className="play-result-place"><GameIcon name={nearRoad ? 'signpost' : nearWater ? 'water' : 'flag'} size={21} />{place}</p>
       <SaveError />
       <div className="play-result-actions">
         {reactions.length > 1 && <button className="btn btn-ghost" onClick={() => setIndex((index + 1) % reactions.length)}>
@@ -61,7 +63,7 @@ export function PlayResult({ reactions }: { reactions: Reaction[] }) {
         </button>}
         <button className="btn btn-secondary" onClick={moveRoundBuilding}>자리 바꾸기</button>
         {canExport && <button className="btn btn-secondary" onClick={() => saveRound('', true)}>파일로 저장</button>}
-        <button className="btn btn-primary" autoFocus onClick={() => saveRound()}>🎉 완성!</button>
+        <button className="btn btn-primary" autoFocus onClick={() => saveRound()}>완성!</button>
       </div>
     </aside>
   );
@@ -90,7 +92,7 @@ export function StickerBook({ onClose }: { onClose: () => void }) {
             {CHAPTERS.map((chapter) => {
               const found = save.foundStars?.includes(chapter.id);
               return <li key={chapter.id} className={found ? 'found' : ''} title={chapter.title}>
-                <span aria-hidden="true">{found ? '★' : '☆'}</span>
+                <GameIcon name="star" size={22} />
                 <b>{chapter.no}</b><span className="sr-only">{chapter.title} {found ? '찾았어요' : '아직 못 찾았어요'}</span>
               </li>;
             })}
@@ -102,7 +104,7 @@ export function StickerBook({ onClose }: { onClose: () => void }) {
             {CHAPTERS.map((chapter) => {
               const found = Boolean(save.trailRoutes?.[chapter.id]);
               return <li key={chapter.id} className={found ? 'found' : ''} title={chapter.title}>
-                <span aria-hidden="true">{found ? '🏅' : '◇'}</span>
+                <GameIcon name="medal" size={22} />
                 <b>{chapter.no}</b><span className="sr-only">{chapter.title} {found ? '길을 이었어요' : '이어야 할 길'}</span>
               </li>;
             })}
