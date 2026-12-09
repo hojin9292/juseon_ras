@@ -108,7 +108,7 @@ export function Diary() {
                 </details>}
                 {r.hypothesisIdx !== undefined && <p className="diary-reason">가설 · {BRIEFS[r.storyId]?.readings[r.hypothesisIdx]?.claim}</p>}
                 {r.decisionNote && <p className="diary-reason">판단 · {r.decisionNote}</p>}
-                <ArtThumb design={r.design} alt={`${story?.resident.title}에게 만든 작품`} />
+                <ArtThumb design={r.design} buildType={resp?.buildType} alt={`${story?.resident.title}에게 만든 작품`} />
                 {r.design.reason && <p className="diary-reason">{r.design.reason}</p>}
                 {r.reflection && <p className="diary-reflection">{r.reflection}</p>}
                 {r.supplement && <p className="diary-reflection supplement">{r.supplement}</p>}

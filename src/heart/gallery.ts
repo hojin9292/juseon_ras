@@ -5,13 +5,16 @@ import { findResponse } from './storyEngine';
 import { PROJECT_BY_ID } from './projects';
 import { loadAllCities } from './save';
 import { playLabel } from './play';
-import type { HeartSave, RoundDesign } from './types';
+import { BLUEPRINT_ART } from './blueprintArt';
+import type { BuildType, HeartSave, RoundDesign } from './types';
 
 export interface Artwork {
   design: RoundDesign;
   key: string;
   residentTitle: string;
   responseLabel: string;
+  /** 그림 없이 둔 작품은 시설 그림으로 보여 준다 */
+  buildType?: BuildType;
 }
 
 /** 작품 목록. chapter를 주면 그 챕터의 작품만 */
@@ -22,6 +25,7 @@ export function artworks(save: HeartSave, chapter?: string): Artwork[] {
     const resp = story ? findResponse(story, r.responseId) : undefined;
     return [{
       design: r.design,
+      buildType: resp?.buildType,
       key: `story-${index}`,
       residentTitle: story?.final ? '나의 마음 공간' : residentTitle(story?.resident.id ?? ''),
       responseLabel: story && resp ? (r.play ? playLabel(story, resp) : resp.label.replace(/^[^가-힣A-Za-z0-9"']+\s*/u, '')) : '',
@@ -106,12 +110,13 @@ export async function buildGalleryPng(save: HeartSave, chapter?: string, works =
     ctx.fillRect(x, y, cellW, cellH);
     ctx.strokeRect(x, y, cellW, cellH);
     const artH = cellH * 0.55;
-    const img = await loadImage(w.design.dataUrl);
+    const blank = !w.design.dataUrl && !w.design.palette.length;
+    const img = await loadImage(w.design.dataUrl || (blank && w.buildType ? BLUEPRINT_ART[w.buildType] : ''));
     if (img) {
       const scale = Math.min((cellW - 30) / img.width, (artH - 20) / img.height);
       const iw = img.width * scale;
       const ih = img.height * scale;
-      ctx.imageSmoothingEnabled = typeof w.design.pattern === 'string' && w.design.pattern.startsWith('studio:');
+      ctx.imageSmoothingEnabled = blank || (typeof w.design.pattern === 'string' && w.design.pattern.startsWith('studio:'));
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, x + (cellW - iw) / 2, y + 15 + (artH - 20 - ih) / 2, iw, ih);
     } else {

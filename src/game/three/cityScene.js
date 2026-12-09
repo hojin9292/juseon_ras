@@ -9,6 +9,36 @@ const cursorGeometry = new T.BufferGeometry().setFromPoints([
   new T.Vector3(.91, 0, .91), new T.Vector3(-.91, 0, .91),
 ]);
 const tileOverlay = new T.PlaneGeometry(1.80, 1.80).rotateX(-Math.PI / 2);
+
+/** 놓을 수 있는 칸 표시: 금빛 바탕 + 굵은 테두리 + 가운데 반짝이 (밝은 잔디 위에서도 또렷하게) */
+function sparkleTexture() {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = 'rgba(255, 196, 40, .55)';
+  g.fillRect(8, 8, size - 16, size - 16);
+  g.lineWidth = 12;
+  g.strokeStyle = '#ffffff';
+  g.strokeRect(14, 14, size - 28, size - 28);
+  g.lineWidth = 5;
+  g.strokeStyle = '#e08a00';
+  g.strokeRect(8, 8, size - 16, size - 16);
+  const c = size / 2;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 === 0 ? 26 : 8;
+    const a = (Math.PI / 4) * i - Math.PI / 2;
+    g.lineTo(c + Math.cos(a) * r, c + Math.sin(a) * r);
+  }
+  g.closePath();
+  g.fill();
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  return texture;
+}
 const floorGeometry = new T.PlaneGeometry(250, 250).rotateX(-Math.PI / 2);
 const point = new T.Vector3();
 const rayPoint = new T.Vector3();
@@ -90,6 +120,7 @@ export function makeCityScene(canvas, onContextLost) {
       terrainModel.dispose();
       scene.remove(terrainModel.root);
       if (scenery) scene.remove(scenery.boat, scenery.shore);
+      fill.material.map?.dispose();
       fill.material.dispose();
       fill.dispose();
       scene.remove(fill);
@@ -101,7 +132,7 @@ export function makeCityScene(canvas, onContextLost) {
     floor.material.color.set(theme.floor);
     scenery = riverProps(scene, city);
     fill = new T.InstancedMesh(tileOverlay, new T.MeshBasicMaterial({
-      color: '#ffd68d', opacity: .43, transparent: true, depthWrite: false, side: T.DoubleSide,
+      map: sparkleTexture(), color: '#ffffff', opacity: .9, transparent: true, depthWrite: false, side: T.DoubleSide,
     }), city.width * city.height);
     fill.count = 0;
     fill.renderOrder = 2;
@@ -236,7 +267,7 @@ export function makeCityScene(canvas, onContextLost) {
       previousAllowed = options.allowed;
       invalidate();
     }
-    fill.material.opacity = reduced ? .47 : .44 + Math.sin(time*4)*.08;
+    fill.material.opacity = reduced ? .92 : .78 + Math.sin(time*4)*.2;
     const tile = options.photo ? null : options.cursor ?? options.hover;
     cursor.visible = !!tile;
     if (tile) {
@@ -325,6 +356,7 @@ export function makeCityScene(canvas, onContextLost) {
     canvas.removeEventListener('webglcontextlost', contextLost);
     clearArchitecture();
     terrainModel?.dispose();
+    fill?.material.map?.dispose();
     fill?.material.dispose();
     fill?.dispose();
     cursor.material.dispose();

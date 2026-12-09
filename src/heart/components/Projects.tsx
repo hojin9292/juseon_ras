@@ -16,6 +16,8 @@ import { currentChapter } from '../storyEngine';
 import { DesignEditor } from './DesignEditor';
 import { useTeacherSettings } from '../teacher';
 import { ResidentPortrait } from './ResidentPortrait';
+
+const ORDINAL = ['첫 번째', '두 번째', '세 번째', '네 번째', '다섯 번째'];
 import './projects.css';
 
 const blueprintIds = Object.keys(BLUEPRINTS) as BlueprintId[];
@@ -136,7 +138,7 @@ export function ProjectsPanel() {
                 {project.steps.map(({ goal }, index) => (
                   <li key={goal} className={current.builds[index] ? 'complete' : ''} aria-current={current.next === index ? 'step' : undefined}>
                     <span aria-hidden="true">{current.builds[index] ? '✓' : index + 1}</span>
-                    <span>{current.builds[index]?.label ?? (play ? `${index + 1}번째 시설` : goal)}</span>
+                    <span>{current.builds[index]?.label ?? (play ? `${ORDINAL[index] ?? `${index + 1}번째`} 시설` : goal)}</span>
                   </li>
                 ))}
               </ol>

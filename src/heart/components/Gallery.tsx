@@ -53,7 +53,7 @@ export function Gallery() {
         <div className="gallery-grid">
           {visible.map((w) => (
             <figure key={w.key} className="gallery-item">
-              <ArtThumb design={w.design} alt={`${w.residentTitle} · ${w.responseLabel}`} large />
+              <ArtThumb design={w.design} buildType={w.buildType} alt={`${w.residentTitle} · ${w.responseLabel}`} large />
               <figcaption>
                 <b>{w.residentTitle}</b>
                 <span>{w.responseLabel}</span>

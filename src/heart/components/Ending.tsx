@@ -3,7 +3,7 @@ import { Modal } from '../../ui/Modal';
 import { GameIcon } from '../../ui/GameIcon';
 import { CHAPTERS, getChapter } from '../chapters';
 import { getStory } from '../stories';
-import { allChaptersDone, chapterRounds, currentChapter, getWeather, isChapterOpen, nextChapterId } from '../storyEngine';
+import { allChaptersDone, chapterRounds, findResponse, currentChapter, getWeather, isChapterOpen, nextChapterId } from '../storyEngine';
 import { chapterMode, useTeacherSettings } from '../teacher';
 import { earnedStickers } from '../play';
 import { displayEnergy, goChapter, openPanel, restartChapter, useHeart } from '../hooks/useHeartStore';
@@ -12,6 +12,11 @@ import { ArtThumb } from './ArtThumb';
 import { GallerySaveButton } from './Gallery';
 import { StickerBook } from './PlayRound';
 import { SaveError } from './SaveError';
+
+function blueprintOf(storyId: string, responseId: string) {
+  const story = getStory(storyId);
+  return story ? findResponse(story, responseId)?.buildType : undefined;
+}
 
 /** 챕터 엔딩 화면 (감사 말풍선 연출이 끝난 뒤 표시) */
 export function EndingCard() {
@@ -55,7 +60,7 @@ export function EndingCard() {
         <ul className="ending-mosaic" aria-label="이 챕터에서 만든 마음 공간들">
           {rounds.map((r, i) => (
             <li key={`${r.storyId}-${i}`} className={r === mine ? 'mine' : ''}>
-              <ArtThumb design={r.design} alt={`${getStory(r.storyId)?.resident.title ?? ''}을 위한 공간`} />
+              <ArtThumb design={r.design} buildType={blueprintOf(r.storyId, r.responseId)} alt={`${getStory(r.storyId)?.resident.title ?? ''}을 위한 공간`} />
               <span>{r === mine ? '나의 공간' : getStory(r.storyId)?.resident.title}</span>
             </li>
           ))}

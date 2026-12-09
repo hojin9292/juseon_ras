@@ -68,7 +68,8 @@ export function HeartHud() {
         >
           <GameIcon name="map" />
           <b>
-            {chapter.no}. <span className="hide-sm">{chapter.title}</span>
+            <span className="hide-sm">{chapter.no}. {chapter.title}</span>
+            <span className="only-sm">동네 {chapter.no}</span>
           </b>
         </button>
         {!play && <div className="stat-wrap">
@@ -114,10 +115,10 @@ export function HeartHud() {
         <button className="btn project-hud-button" onClick={() => openProjects()} disabled={sessionActive}>
           <GameIcon name="hammer" /> {play ? '동네 꾸미기' : '동네 프로젝트'}
         </button>
-        <button className="btn btn-ghost" aria-label={play ? '내 기록' : '마음 일기장'} onClick={() => openPanel('diary')} disabled={sessionActive}>
+        <button className="btn btn-ghost" aria-label={play ? '내 기록' : '마음 일기장'} title={play ? '내 기록' : '마음 일기장'} onClick={() => openPanel('diary')} disabled={sessionActive}>
           <GameIcon name="journal" /> <span className="hide-sm">{play ? '내 기록' : '마음 일기장'}</span>
         </button>
-        <button className="btn btn-ghost" aria-label="갤러리" onClick={() => openPanel('gallery')} disabled={sessionActive}>
+        <button className="btn btn-ghost" aria-label="갤러리" title="갤러리" onClick={() => openPanel('gallery')} disabled={sessionActive}>
           <GameIcon name="gallery" /> <span className="hide-sm">갤러리</span>
         </button>
         <button
@@ -132,6 +133,7 @@ export function HeartHud() {
         <button
           className="btn btn-ghost"
           aria-label="메뉴"
+          title="메뉴로 나가기"
           disabled={sessionActive}
           onClick={() => leaveHeart()}
         >
