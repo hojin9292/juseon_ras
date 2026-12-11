@@ -1,3 +1,4 @@
+import { exportCanvasPng } from '../game/exportFile';
 import { getChapter } from './chapters';
 import { residentTitle } from './residents';
 import { getStory } from './stories';
@@ -76,8 +77,9 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): st
   return out;
 }
 
-/** 작품들을 한 장의 PNG(A4 가로 비율 1754×1240)로 합친다 */
-export async function buildGalleryPng(save: HeartSave, chapter?: string, works = artworks(save, chapter)): Promise<string> {
+const GALLERY_FONT = '"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif';
+
+async function renderGalleryCanvas(save: HeartSave, chapter?: string, works = artworks(save, chapter)): Promise<HTMLCanvasElement> {
   const W = 1754;
   const H = 1240;
   const c = document.createElement('canvas');
@@ -87,11 +89,11 @@ export async function buildGalleryPng(save: HeartSave, chapter?: string, works =
   ctx.fillStyle = '#FFF9F2';
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#304a3c';
-  ctx.font = 'bold 56px "Noto Sans KR", sans-serif';
+  ctx.font = `bold 56px ${GALLERY_FONT}`;
   ctx.textAlign = 'left';
   const ch = chapter ? getChapter(chapter) : null;
   ctx.fillText(`마음 도시 갤러리 · ${save.playerCode}`, 70, 110);
-  ctx.font = '28px "Noto Sans KR", sans-serif';
+  ctx.font = `28px ${GALLERY_FONT}`;
   ctx.fillStyle = '#6D597A';
   ctx.fillText(`${ch ? `챕터 ${ch.no} · ${ch.title} · ` : ''}만든 마음 공간 ${works.length}곳`, 72, 160);
 
@@ -128,11 +130,11 @@ export async function buildGalleryPng(save: HeartSave, chapter?: string, works =
       });
     }
     ctx.fillStyle = '#304a3c';
-    ctx.font = `bold ${cols > 4 ? 19 : 24}px "Noto Sans KR", sans-serif`;
+    ctx.font = `bold ${cols > 4 ? 19 : 24}px ${GALLERY_FONT}`;
     ctx.fillText(wrapText(ctx, w.residentTitle, cellW - 30)[0] ?? '', x + 15, y + artH + 30);
-    ctx.font = `${cols > 4 ? 16 : 20}px "Noto Sans KR", sans-serif`;
+    ctx.font = `${cols > 4 ? 16 : 20}px ${GALLERY_FONT}`;
     ctx.fillStyle = '#555555';
-    ctx.fillText(w.responseLabel, x + 15, y + artH + 60);
+    ctx.fillText(wrapText(ctx, w.responseLabel, cellW - 30)[0] ?? '', x + 15, y + artH + 60);
     if (w.design.reason && cellH > 260) {
       ctx.fillStyle = '#6D597A';
       wrapText(ctx, `🎨 ${w.design.reason}`, cellW - 30)
@@ -140,16 +142,17 @@ export async function buildGalleryPng(save: HeartSave, chapter?: string, works =
         .forEach((ln, k) => ctx.fillText(ln, x + 15, y + artH + 92 + k * 26));
     }
   }
+  return c;
+}
+
+/** 작품들을 한 장의 PNG(A4 가로 비율 1754×1240)로 합친다 */
+export async function buildGalleryPng(save: HeartSave, chapter?: string, works = artworks(save, chapter)): Promise<string> {
+  const c = await renderGalleryCanvas(save, chapter, works);
   return c.toDataURL('image/png');
 }
 
 export async function downloadGalleryPng(save: HeartSave, chapter?: string, works?: Artwork[], page?: number) {
-  const url = await buildGalleryPng(save, chapter, works);
-  const a = document.createElement('a');
-  a.href = url;
+  const canvas = await renderGalleryCanvas(save, chapter, works);
   const region = chapter ? `_챕터${getChapter(chapter).no}` : '';
-  a.download = `마음도시_갤러리_${save.playerCode}${region}${page ? `_${page}쪽` : ''}.png`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  exportCanvasPng(canvas, `마음도시_갤러리_${save.playerCode}${region}${page ? `_${page}쪽` : ''}.png`);
 }

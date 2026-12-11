@@ -10,6 +10,7 @@ import { earnedStickers, PLAY_STORIES, playLabel, STICKERS } from '../play';
 import { BLUEPRINTS } from '../projects';
 import { RESIDENTS } from '../residents';
 import type { Reaction, Story } from '../types';
+import { stopSpeaking } from '../speech';
 import { ResidentPortrait } from './ResidentPortrait';
 import { SaveError } from './SaveError';
 import { SpeakButton } from './steps/StoryStep';
@@ -17,7 +18,7 @@ import './play.css';
 
 export function PlayRequest({ story }: { story: Story }) {
   const message = PLAY_STORIES[story.id]?.line ?? story.text[0];
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  useEffect(() => () => stopSpeaking(), []);
   return (
     <div className="play-request">
       <div className="play-friend">

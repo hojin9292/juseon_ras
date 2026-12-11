@@ -41,3 +41,15 @@
   .trail-grid { width: min(100%, 310px); }
   .trail-scene { height: clamp(60px, 11vh, 100px); }
 }
+@media (max-width: 380px) {
+  .trail-grid { padding: 6px; gap: 4px; }
+  .trail-key { grid-template-columns: 1fr; }
+  .trail-quote { grid-template-columns: 36px minmax(0, 1fr); }
+  .trail-quote .btn { grid-column: 2; justify-self: start; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .trail-mission { grid-template-columns: minmax(200px, .85fr) minmax(0, 1fr); grid-template-areas: "brief board" "status board" "error error" "actions actions"; padding: 10px; gap: 8px 12px; }
+  .trail-scene { display: none; }
+  .trail-grid { width: min(100%, 260px); padding: 6px; gap: 4px; }
+  .trail-tile { min-height: 38px; }
+}

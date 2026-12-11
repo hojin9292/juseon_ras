@@ -3,7 +3,22 @@ import { TILE, bake, center, cityBuilding, disposeBaked, riverProps, terrain, th
 import { paint } from './models.js';
 import { idle, people, residentModel } from './residents.js';
 
-const reducedSystemMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedSystemMotion = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false;
+
+function isLowPowerDevice() {
+  if (typeof window === 'undefined') return false;
+  const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const cores = typeof navigator !== 'undefined' && typeof navigator.hardwareConcurrency === 'number'
+    ? navigator.hardwareConcurrency
+    : 8;
+  const mem = typeof navigator !== 'undefined' && 'deviceMemory' in navigator
+    ? Number((navigator).deviceMemory)
+    : 8;
+  return coarse || cores <= 4 || (Number.isFinite(mem) && mem > 0 && mem <= 4);
+}
 const cursorGeometry = new T.BufferGeometry().setFromPoints([
   new T.Vector3(-.91, 0, -.91), new T.Vector3(.91, 0, -.91),
   new T.Vector3(.91, 0, .91), new T.Vector3(-.91, 0, .91),
@@ -43,13 +58,13 @@ const floorGeometry = new T.PlaneGeometry(250, 250).rotateX(-Math.PI / 2);
 const point = new T.Vector3();
 const rayPoint = new T.Vector3();
 
-export function setCityLights(scene, shadows = true) {
+export function setCityLights(scene, shadows = true, shadowSize = 2048) {
   scene.add(new T.HemisphereLight('#fff4d6', '#728881', 2.0));
   const sun = new T.DirectionalLight('#ffe5c4', 2.35);
   sun.position.set(-14, 26, 13);
   if (shadows) {
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 25, bottom: -25, near: .5, far: 74 });
     sun.shadow.normalBias = .04;
     sun.shadow.bias = -.00032;
@@ -60,9 +75,14 @@ export function setCityLights(scene, shadows = true) {
   scene.add(fill);
 }
 
-export function makeCityScene(canvas, onContextLost) {
+export function makeCityScene(canvas, onContextLost, onContextRestored) {
   if (!canvas.getContext('webgl2', { antialias: true, alpha: false })) return null;
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const lowPower = isLowPowerDevice();
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: !lowPower || (window.devicePixelRatio || 1) < 2,
+    powerPreference: lowPower ? 'default' : 'high-performance',
+  });
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
@@ -70,9 +90,13 @@ export function makeCityScene(canvas, onContextLost) {
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
+  const maxTex = renderer.capabilities?.maxTextureSize ?? 2048;
+  const shadowSize = lowPower || maxTex < 2048 ? 1024 : 2048;
+  const maxDpr = lowPower ? 1.4 : 1.7;
+
   const scene = new T.Scene();
   scene.background = new T.Color('#d8e1d1');
-  setCityLights(scene);
+  setCityLights(scene, true, shadowSize);
   // 챕터마다 바닥색이 바뀌므로 공유 재질(paint) 대신 전용 재질을 쓴다
   const floor = new T.Mesh(floorGeometry, new T.MeshStandardMaterial({ color: '#cbd6bf', roughness: .83 }));
   floor.position.y = -.70;
@@ -201,7 +225,7 @@ export function makeCityScene(canvas, onContextLost) {
   }
 
   function render(size, city, view, options) {
-    const nextDpr = Math.min(window.devicePixelRatio || 1, 1.55);
+    const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     if (width !== size.width || height !== size.height || dpr !== nextDpr) {
       width = size.width;
       height = size.height;
@@ -343,17 +367,24 @@ export function makeCityScene(canvas, onContextLost) {
       point.set(x, buildingId ? (roofs.get(buildingId) ?? .34) + .22 : .34, z);
     }
     point.project(camera);
-    return { x: (1 + point.x) * width / 2 + dx, y: (1 - point.y) * height / 2 + dy };
+    return { x: (1 + point.x) * width / 2 + dx, y: (1 - point.y) * height / 2 + dy, visible: point.z <= 1 };
   }
 
   function contextLost(event) {
     event.preventDefault();
     onContextLost();
   }
+  function contextRestored() {
+    invalidate();
+    renderer.shadowMap.needsUpdate = true;
+    onContextRestored?.();
+  }
   canvas.addEventListener('webglcontextlost', contextLost);
+  canvas.addEventListener('webglcontextrestored', contextRestored);
 
   return { render, tileAt, panBy, project, dispose() {
     canvas.removeEventListener('webglcontextlost', contextLost);
+    canvas.removeEventListener('webglcontextrestored', contextRestored);
     clearArchitecture();
     terrainModel?.dispose();
     fill?.material.map?.dispose();

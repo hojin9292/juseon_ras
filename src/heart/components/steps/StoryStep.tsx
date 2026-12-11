@@ -2,25 +2,28 @@ import { useEffect, useState } from 'react';
 import { useGameState } from '../../../game/useGame';
 import { ResidentPortrait } from '../ResidentPortrait';
 import { GameIcon } from '../../../ui/GameIcon';
+import { canSpeak, speakText, stopSpeaking, subscribeSpeech } from '../../speech';
 import type { Story } from '../../types';
 import { closeRound, goStep } from '../../hooks/useHeartStore';
 
-const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-
 export function speak(text: string) {
-  if (!canSpeak) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'ko-KR';
-  u.rate = 0.95;
-  window.speechSynthesis.speak(u);
+  speakText(text);
 }
 
 export function SpeakButton({ text, label = '읽어 주기' }: { text: string; label?: string }) {
+  const [speakingText, setSpeakingText] = useState<string | null>(null);
+  useEffect(() => (canSpeak ? subscribeSpeech(setSpeakingText) : undefined), []);
   if (!canSpeak) return null;
+  const active = speakingText === text;
   return (
-    <button className="btn btn-ghost" onClick={() => speak(text)} aria-label={`${label}: ${text.slice(0, 20)}`}>
-      <GameIcon name="speaker" size={21} /> {label}
+    <button
+      type="button"
+      className={`btn btn-ghost speak-btn${active ? ' is-speaking' : ''}`}
+      aria-pressed={active}
+      onClick={() => speakText(text)}
+      aria-label={active ? `읽기 멈추기: ${text.slice(0, 20)}` : `${label}: ${text.slice(0, 20)}`}
+    >
+      <GameIcon name="speaker" size={21} /> {active ? '멈추기' : label}
     </button>
   );
 }
@@ -34,7 +37,7 @@ export function StoryStep({ story }: { story: Story }) {
     const t = window.setTimeout(() => setShown((n) => n + 1), 800);
     return () => window.clearTimeout(t);
   }, [shown, story.text.length]);
-  useEffect(() => () => { if (canSpeak) window.speechSynthesis.cancel(); }, []);
+  useEffect(() => () => stopSpeaking(), []);
   const done = shown >= story.text.length;
   return (
     <div className="step step-story">

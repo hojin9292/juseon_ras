@@ -43,5 +43,10 @@
   .play-friend p { font-size: 16px; }
   .play-friend .btn { grid-column: 2; justify-self: start; }
   .sticker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .play-finish { bottom: 60px; }
+  .play-finish { bottom: calc(60px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 375px) {
+  .play-choice-grid { gap: 6px; }
+  .play-choice { font-size: 13px; padding: 7px 4px; }
+  .sticker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

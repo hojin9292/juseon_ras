@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import cityCover from '../../assets/ui/menu-cover.webp';
 import { gameStore } from '../../game/gameStore';
-import { MAX_PLAYERS, importBundle, listPlayers, parseBundle, playerExists, validateCode } from '../save';
+import { MAX_PLAYERS, importBundle, listPlayers, parseBundle, playerExists, validateCode, type HeartBundle } from '../save';
 import { enterHeart } from '../hooks/useHeartStore';
 import { useTeacherSettings } from '../teacher';
 
@@ -13,6 +13,7 @@ export function HeartStart() {
   const [players, setPlayers] = useState(listPlayers);
   const [overwrite, setOverwrite] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [pendingImport, setPendingImport] = useState<HeartBundle | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const readingFile = useRef(false);
   const play = useTeacherSettings().roundMode === 'play';
@@ -43,10 +44,23 @@ export function HeartStart() {
     if (!enterHeart(`별빛${number}`, true)) setError('새 기록을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.');
   };
 
+  const finishImport = (bundle: HeartBundle) => {
+    const c = bundle.heart.playerCode;
+    if (!importBundle(bundle).ok) {
+      setError('파일을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.');
+      return;
+    }
+    setPendingImport(null);
+    setOverwrite(false);
+    setPlayers(listPlayers());
+    setInfo(`'${c}' 기록을 불러왔어요. 이어하기에서 골라 주세요.`);
+  };
+
   const onFile = async (f: File | undefined) => {
     if (!f || readingFile.current) return;
     setError(null);
     setInfo(null);
+    setPendingImport(null);
     if (f.size > 5 * 1024 * 1024) return setError('파일이 너무 커요. 마음 도시에서 저장한 기록 파일을 골라 주세요.');
     readingFile.current = true;
     setImporting(true);
@@ -56,11 +70,11 @@ export function HeartStart() {
       const c = res.bundle.heart.playerCode;
       const exists = playerExists(c);
       if (!exists && listPlayers().length >= MAX_PLAYERS) return setError(playerLimit);
-      if (exists && !window.confirm(`'${c}' 기록이 이미 이 기기에 있어요. 불러온 기록으로 바꿀까요?`)) return;
-      if (!importBundle(res.bundle).ok) return setError('파일을 저장하지 못했어요. 기기의 저장 공간을 확인해 주세요.');
-      setOverwrite(false);
-      setPlayers(listPlayers());
-      setInfo(`'${c}' 기록을 불러왔어요. 이어하기에서 골라 주세요.`);
+      if (exists) {
+        setPendingImport(res.bundle);
+        return;
+      }
+      finishImport(res.bundle);
     } catch {
       setError('파일을 읽지 못했어요. 저장한 기록 파일을 다시 선택해 주세요.');
     } finally {
@@ -88,6 +102,8 @@ export function HeartStart() {
             <input
               value={code}
               maxLength={8}
+              enterKeyHint="go"
+              autoComplete="nickname"
               onChange={(e) => {
                 setCode(e.target.value);
                 setError(null);
@@ -141,6 +157,17 @@ export function HeartStart() {
           <button className="btn btn-secondary" disabled={importing} onClick={() => fileRef.current?.click()}>
             {importing ? '기록 읽는 중…' : '기록 파일(.json) 고르기'}
           </button>
+          {pendingImport && (
+            <div className="confirm" role="alert">
+              <span>‘{pendingImport.heart.playerCode}’ 기록이 이미 이 기기에 있어요. 불러온 기록으로 바꿀까요?</span>
+              <button type="button" className="btn btn-danger small" onClick={() => finishImport(pendingImport)}>
+                네, 바꿀래요
+              </button>
+              <button type="button" className="btn btn-ghost small" onClick={() => setPendingImport(null)}>
+                취소
+              </button>
+            </div>
+          )}
         </section>
 
         {error && (

@@ -274,3 +274,7 @@
   .project-placing { gap: 4px 8px; }
   .project-placing img { width: 36px; height: 36px; }
 }
+@media (max-width: 380px) {
+  .project-list { grid-template-columns: 1fr; }
+  .blueprint-grid, .blueprint-grid-free { grid-template-columns: 1fr; }
+}

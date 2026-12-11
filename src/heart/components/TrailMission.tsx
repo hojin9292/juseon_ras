@@ -1,9 +1,10 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Modal } from '../../ui/Modal';
 import { GameIcon, type IconName } from '../../ui/GameIcon';
 import { CHAPTER_ART } from '../chapterArt';
 import { getChapter } from '../chapters';
 import { openPanel, saveTrail, useHeart } from '../hooks/useHeartStore';
+import { stopSpeaking } from '../speech';
 import { currentChapter } from '../storyEngine';
 import { checkTrailStep, TRAIL_CELLS, TRAIL_WIDTH, trailCell, trailHasStop, trailHint, trailNeighbors, trailStart, TRAILS } from '../trails';
 import { ResidentPortrait } from './ResidentPortrait';
@@ -29,10 +30,16 @@ export function TrailMission() {
   const stored = reached && saved?.length === path.length && saved.every((index, i) => index === path[i]);
   const visited = trailHasStop(trail, path);
   const nextTiles = trailNeighbors(tip);
+  useEffect(() => () => stopSpeaking(), []);
 
   function choose(index: number) {
     if (reached || index === tip) return;
     setHint(undefined);
+    if (path.length > 1 && path[path.length - 2] === index) {
+      setPath(path.slice(0, -1));
+      setNotice('한 칸 되돌렸어요.');
+      return;
+    }
     const error = checkTrailStep(trail, path, index);
     if (error) {
       setNotice(error);

@@ -29,10 +29,14 @@ export interface SceneOptions {
 
 interface CityScene {
   render(size: { width: number; height: number }, city: CityState, view: SceneView, options: SceneOptions): void;
-  project(tile: Tile, dx: number, dy: number, residentId?: string, buildingId?: string): { x: number; y: number };
+  project(tile: Tile, dx: number, dy: number, residentId?: string, buildingId?: string): { x: number; y: number; visible?: boolean };
   tileAt(x: number, y: number): Tile | null;
   panBy(dx: number, dy: number, previous?: Tile): Tile | null;
   dispose(): void;
 }
 
-export function makeCityScene(canvas: HTMLCanvasElement, onContextLost: () => void): CityScene | null;
+export function makeCityScene(
+  canvas: HTMLCanvasElement,
+  onContextLost: () => void,
+  onContextRestored?: () => void,
+): CityScene | null;

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { buildingName } from './buildings';
 import { GameIcon } from '../ui/GameIcon';
+import { exportCanvasPng } from './exportFile';
 import { FacilityInfo, facilityOverlays } from './FacilityLabels';
 import { allowedTiles, buildingAt, nearestAllowedTile, tileAt } from './city';
 import { showToast } from './gameStore';
@@ -42,6 +43,16 @@ interface MapDrag {
   moved: boolean;
 }
 
+interface PinchState {
+  distance: number;
+  midX: number;
+  midY: number;
+}
+
+const MIN_ZOOM = 0.7;
+const MAX_ZOOM = 2.3;
+const clampZoom = (z: number) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
+
 const arrowOffsets: Partial<Record<string, Tile>> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
@@ -70,21 +81,11 @@ function screenDelta(cam: Cam, dx: number, dy: number): Tile {
   return { x: (dx * cos - dy * sin) / cam.zoom, y: (dx * sin + dy * cos) / cam.zoom };
 }
 
-function downloadCityPhoto(canvas: HTMLCanvasElement, chapter: string) {
-  canvas.toBlob((blob) => {
-    if (!blob) {
-      showToast('도시 사진을 저장하지 못했어요.');
-      return;
-    }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `마음도시_${chapter}_도시사진.png`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, 'image/png');
+function downloadCityPhoto(canvas: HTMLCanvasElement, chapter: string, isWebGL: boolean) {
+  exportCanvasPng(canvas, `마음도시_${chapter}_도시사진.png`, {
+    syncCapture: isWebGL,
+    onError: () => showToast('도시 사진을 저장하지 못했어요.'),
+  });
 }
 
 /** 한 도시 상태에서 지도, 타일 조작, 주민 오버레이를 함께 갱신한다. */
@@ -96,6 +97,8 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
   const sceneRef = useRef<ReturnType<typeof makeCityScene>>(null);
   const viewRef = useRef<SceneView>(defaultView);
   const dragRef = useRef<MapDrag | null>(null);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<PinchState | null>(null);
   const ignoreClick = useRef(false);
   const [dragging, setDragging] = useState(false);
   const pendingPhoto = useRef(false);
@@ -145,7 +148,11 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
     let scene: ReturnType<typeof makeCityScene> = null;
     void import('./three/cityScene.js').then(({ makeCityScene }) => {
       if (disposed || !threeCanvas.current) return;
-      scene = makeCityScene(threeCanvas.current, () => setThreeAvailable(false));
+      scene = makeCityScene(
+        threeCanvas.current,
+        () => setThreeAvailable(false),
+        () => { if (!disposed) setThreeAvailable(true); },
+      );
       sceneRef.current = scene;
       setThreeAvailable(Boolean(scene));
     }).catch(() => {
@@ -164,6 +171,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
     const start = performance.now();
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      if (document.hidden) return;
       const s = gameStore.get();
       const c = s.city;
       const canvas = canvasRef.current;
@@ -177,7 +185,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
         viewRef.current = { ...viewRef.current, center: undefined };
       }
       const view = viewRef.current;
-      const movingByDrag = dragRef.current?.moved;
+      const movingByDrag = Boolean(dragRef.current?.moved || pinchRef.current);
       const world = worldRef.current;
       const { overlays, characters } = itemsRef.current;
       const t = now - start;
@@ -191,7 +199,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
           highlightId: highlightRef.current, reducedMotion: s.reducedMotion,
           focus: s.camera.focus ?? null, ending: Boolean(s.camera.ending), characters, photo, dragging: movingByDrag,
         });
-        if (photo && threeCanvas.current) downloadCityPhoto(threeCanvas.current, c.chapter ?? 'C1');
+        if (photo && threeCanvas.current) downloadCityPhoto(threeCanvas.current, c.chapter ?? 'C1', true);
         if (world) {
           world.style.transform = '';
           world.style.setProperty('--inv', '1');
@@ -201,6 +209,7 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
             const p = scene.project(overlay.tile, overlay.dx ?? 0, overlay.dy ?? 0, overlay.characterId, overlay.buildingId);
             item.style.left = `${p.x}px`;
             item.style.top = `${p.y}px`;
+            item.style.visibility = p.visible === false ? 'hidden' : '';
           });
         }
         return;
@@ -274,13 +283,14 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
         ctx.lineWidth = 2;
         ctx.strokeRect(x, y, T - 4, T - 4);
       }
-      if (photo) downloadCityPhoto(canvas, c.chapter ?? 'C1');
+      if (photo) downloadCityPhoto(canvas, c.chapter ?? 'C1', false);
       if (world) {
         overlays.forEach((o, i) => {
           const item = world.children.item(i) as HTMLElement | null;
           if (!item) return;
           item.style.left = `${(o.tile.x + .5) * T + (o.dx ?? 0)}px`;
           item.style.top = `${o.tile.y * T + (o.dy ?? 0)}px`;
+          item.style.visibility = '';
         });
         world.style.transform = `translate(${cw / 2}px, ${ch / 2}px) rotate(${cam.angle}rad) scale(${cam.zoom}) translate(${-cam.cx}px, ${-cam.cy}px)`;
         world.style.setProperty('--inv', String(1 / cam.zoom));
@@ -307,29 +317,26 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
     return { x: tx, y: ty };
   };
 
-  function startDrag(event: PointerEvent<HTMLCanvasElement>) {
-    if (dragRef.current || !event.isPrimary || event.button !== 0 || gameStore.get().camera.ending) return;
-    ignoreClick.current = false;
-    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (event: WheelEvent) => {
+      if (gameStore.get().camera.ending) return;
+      event.preventDefault();
+      // 트랙패드 핀치(ctrlKey)와 일반 마우스 휠 모두 부드럽게 배율 조정
+      const unit = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * 120 : event.deltaY;
+      const sensitivity = event.ctrlKey ? 0.008 : 0.0018;
+      const factor = Math.exp(-unit * sensitivity);
+      viewRef.current = { ...viewRef.current, zoom: clampZoom(viewRef.current.zoom * factor) };
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, []);
 
-  function moveDrag(event: PointerEvent<HTMLCanvasElement>) {
-    const drag = dragRef.current;
+  function applyPanDelta(dx: number, dy: number) {
     const { city } = gameStore.get();
     const wrap = wrapRef.current;
-    if (!drag || drag.id !== event.pointerId || !city || !wrap) return;
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
-    if (!drag.moved) {
-      drag.moved = true;
-      hoverRef.current = null;
-      setDragging(true);
-    }
-    drag.x = event.clientX;
-    drag.y = event.clientY;
-
+    if (!city || !wrap) return;
     const view = viewRef.current;
     const scene = useThreeRef.current && sceneRef.current;
     if (scene) {
@@ -350,7 +357,81 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
     viewRef.current = { ...view, center: { x: (x - width / 2) / T, y: (y - height / 2) / T } };
   }
 
+  function startDrag(event: PointerEvent<HTMLCanvasElement>) {
+    if (gameStore.get().camera.ending) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* 일부 WebView에서 setPointerCapture가 지원되지 않을 수 있다 */
+    }
+    if (pointersRef.current.size === 2) {
+      const pts = [...pointersRef.current.values()];
+      pinchRef.current = {
+        distance: Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)),
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+      };
+      dragRef.current = null;
+      ignoreClick.current = true;
+      hoverRef.current = null;
+      setDragging(true);
+      return;
+    }
+    if (pointersRef.current.size > 2 || dragRef.current || !event.isPrimary) return;
+    ignoreClick.current = false;
+    dragRef.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+  }
+
+  function moveDrag(event: PointerEvent<HTMLCanvasElement>) {
+    if (pointersRef.current.has(event.pointerId)) {
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    }
+    if (pinchRef.current && pointersRef.current.size >= 2) {
+      const pts = [...pointersRef.current.values()];
+      const distance = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const ratio = distance / pinchRef.current.distance;
+      const dx = midX - pinchRef.current.midX;
+      const dy = midY - pinchRef.current.midY;
+      pinchRef.current = { distance, midX, midY };
+      viewRef.current = { ...viewRef.current, zoom: clampZoom(viewRef.current.zoom * ratio) };
+      if (Math.hypot(dx, dy) > 0.5) applyPanDelta(dx, dy);
+      return;
+    }
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      hoverRef.current = null;
+      setDragging(true);
+    }
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    applyPanDelta(dx, dy);
+  }
+
   function finishDrag(event: PointerEvent<HTMLCanvasElement>) {
+    pointersRef.current.delete(event.pointerId);
+    if (pinchRef.current) {
+      if (pointersRef.current.size < 2) {
+        pinchRef.current = null;
+        ignoreClick.current = true;
+        if (pointersRef.current.size === 1) {
+          const [[remainingId, pos]] = pointersRef.current.entries();
+          dragRef.current = { id: remainingId, x: pos.x, y: pos.y, moved: true };
+        } else {
+          dragRef.current = null;
+          setDragging(false);
+        }
+      }
+      return;
+    }
     const drag = dragRef.current;
     if (drag?.id !== event.pointerId) return;
     dragRef.current = null;
@@ -393,6 +474,21 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
         showCursor(tile);
         activateTile(tile);
       }
+    } else if (event.key === '+' || event.key === '=') {
+      event.preventDefault();
+      viewRef.current = { ...viewRef.current, zoom: clampZoom(viewRef.current.zoom * 1.2) };
+    } else if (event.key === '-' || event.key === '_') {
+      event.preventDefault();
+      viewRef.current = { ...viewRef.current, zoom: clampZoom(viewRef.current.zoom / 1.2) };
+    } else if (event.key === '0') {
+      event.preventDefault();
+      viewRef.current = defaultView;
+    } else if (event.key === '[' && useThreeRef.current) {
+      event.preventDefault();
+      viewRef.current = { ...viewRef.current, angle: viewRef.current.angle - Math.PI / 9 };
+    } else if (event.key === ']' && useThreeRef.current) {
+      event.preventDefault();
+      viewRef.current = { ...viewRef.current, angle: viewRef.current.angle + Math.PI / 9 };
     }
   };
 
@@ -473,8 +569,8 @@ export function CityCanvas({ overlays, onTileClick, highlightId = null, keyboard
             <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, angle: viewRef.current.angle + Math.PI / 9 }; }} aria-label="오른쪽으로 회전">↷</button>
           </>
         )}
-        <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.min(2.3, viewRef.current.zoom * 1.2) }; }} aria-label="지도 확대">+</button>
-        <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: Math.max(.7, viewRef.current.zoom / 1.2) }; }} aria-label="지도 축소">−</button>
+        <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: clampZoom(viewRef.current.zoom * 1.2) }; }} aria-label="지도 확대">+</button>
+        <button type="button" onClick={() => { viewRef.current = { ...viewRef.current, zoom: clampZoom(viewRef.current.zoom / 1.2) }; }} aria-label="지도 축소">−</button>
         <button type="button" onClick={() => { viewRef.current = defaultView; }} aria-label="지도 시점 초기화"><GameIcon name="cottage" size={21} /></button>
         <button type="button" className="facility-toggle" aria-pressed={showFacilities} onClick={() => setShowFacilities(!showFacilities)}>시설 이름</button>
         <button type="button" title="도시 사진 저장" aria-label="도시 사진 저장" disabled={!!placing}

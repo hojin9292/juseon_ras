@@ -4,6 +4,7 @@ import { HeartGame } from './heart/components/HeartGame';
 import { HeartStart } from './heart/components/HeartStart';
 import { TeacherMode } from './heart/components/TeacherMode';
 import { MainMenu } from './MainMenu';
+import { ErrorBoundary } from './ui/ErrorBoundary';
 
 export function App() {
   const screen = useGameState((s) => s.screen);
@@ -11,8 +12,10 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('reduce-motion', reduced);
   }, [reduced]);
-  if (screen === 'heart-start') return <HeartStart />;
-  if (screen === 'teacher') return <TeacherMode />;
-  if (screen === 'game') return <HeartGame />;
-  return <MainMenu />;
+  const content =
+    screen === 'heart-start' ? <HeartStart />
+    : screen === 'teacher' ? <TeacherMode />
+    : screen === 'game' ? <HeartGame />
+    : <MainMenu />;
+  return <ErrorBoundary>{content}</ErrorBoundary>;
 }

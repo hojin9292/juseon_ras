@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { canvasToCompactDataUrl, exportCanvasPng } from '../../game/exportFile';
 import {
   contrastRatio, MOTIFS, normalizeSeed, PALETTES, renderBase, renderInk, SURFACE_NAMES,
   type Artwork, type ArtSurface, type Colors, type Composition, type Mark, type Motif, type Point, type StudioDraft, type Tool,
@@ -107,36 +108,80 @@ export function DesignEditor({
     });
   }
 
-  function pointAt(event: PointerEvent<HTMLCanvasElement>): Point {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    return { x: withinCanvas((event.clientX - bounds.left) / bounds.width), y: withinCanvas((event.clientY - bounds.top) / bounds.height) };
+  function pointFromClient(canvas: HTMLCanvasElement, clientX: number, clientY: number): Point {
+    const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return { x: 0.5, y: 0.5 };
+    return { x: withinCanvas((clientX - bounds.left) / bounds.width), y: withinCanvas((clientY - bounds.top) / bounds.height) };
   }
 
-  function createMark(point: Point): Mark {
-    if (play) return { tool, points: [point], color: CRAYONS[crayon][1], width: tool === 'stamp' ? size * 6 : size * 1.6, text: stamp };
-    return { tool, points: [point], color: artwork.colors[slot], width: size, text: text.trim() };
+  function pointAt(event: PointerEvent<HTMLCanvasElement>): Point {
+    return pointFromClient(event.currentTarget, event.clientX, event.clientY);
+  }
+
+  function createMark(point: Point, pressure = 0.5): Mark {
+    const pressureScale = pressure > 0 ? 0.72 + Math.min(1, pressure) * 0.56 : 1;
+    if (play) {
+      const baseWidth = tool === 'stamp' ? size * 6 : size * 1.6;
+      return {
+        tool,
+        points: [point],
+        color: CRAYONS[crayon][1],
+        width: tool === 'stamp' ? baseWidth : baseWidth * pressureScale,
+        text: stamp,
+      };
+    }
+    return {
+      tool,
+      points: [point],
+      color: artwork.colors[slot],
+      width: tool === 'text' ? size : size * pressureScale,
+      text: text.trim(),
+    };
   }
 
   function start(event: PointerEvent<HTMLCanvasElement>) {
-    if (active.current || event.button !== 0 || (tool === 'text' && !text.trim())) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    active.current = { pointer: event.pointerId, mark: createMark(pointAt(event)) };
+    if (active.current || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0) || (tool === 'text' && !text.trim())) return;
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      /* 일부 모바일 WebView에서는 pointer capture가 실패할 수 있다 */
+    }
+    const penPressure = event.pointerType === 'pen' ? event.pressure : 0.5;
+    active.current = { pointer: event.pointerId, mark: createMark(pointAt(event), penPressure) };
     refreshDrawing();
+  }
+
+  function appendPoint(canvas: HTMLCanvasElement, clientX: number, clientY: number, draft: { pointer: number; mark: Mark }) {
+    const points = draft.mark.points;
+    const point = pointFromClient(canvas, clientX, clientY);
+    if (draft.mark.tool === 'text' || draft.mark.tool === 'stamp') return false;
+    if (draft.mark.tool === 'line' || draft.mark.tool === 'ellipse') {
+      points[1] = point;
+      return true;
+    }
+    const previous = points[points.length - 1];
+    if (Math.hypot(point.x - previous.x, point.y - previous.y) < .002) return false;
+    points.push(point);
+    return true;
   }
 
   function move(event: PointerEvent<HTMLCanvasElement>) {
     const draft = active.current;
     if (!draft || draft.pointer !== event.pointerId) return;
-    const points = draft.mark.points;
-    const point = pointAt(event);
     if (draft.mark.tool === 'text' || draft.mark.tool === 'stamp') return;
-    if (draft.mark.tool === 'line' || draft.mark.tool === 'ellipse') points[1] = point;
-    else {
-      const previous = points[points.length - 1];
-      if (Math.hypot(point.x - previous.x, point.y - previous.y) < .002) return;
-      points.push(point);
+    const canvas = event.currentTarget;
+    const coalesced = typeof event.nativeEvent.getCoalescedEvents === 'function'
+      ? event.nativeEvent.getCoalescedEvents()
+      : [];
+    let changed = false;
+    if (coalesced.length > 0 && draft.mark.tool !== 'line' && draft.mark.tool !== 'ellipse') {
+      for (const sample of coalesced) {
+        if (appendPoint(canvas, sample.clientX, sample.clientY, draft)) changed = true;
+      }
+    } else {
+      changed = appendPoint(canvas, event.clientX, event.clientY, draft);
     }
-    refreshDrawing();
+    if (changed) refreshDrawing();
   }
 
   function finishStroke(event: PointerEvent<HTMLCanvasElement>, save: boolean) {
@@ -154,6 +199,21 @@ export function DesignEditor({
       event.preventDefault();
       if (event.shiftKey) redo();
       else undo();
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+      event.preventDefault();
+      redo();
+      return;
+    }
+    if (event.key === '[') {
+      event.preventDefault();
+      setSize((s) => Math.max(2, s - 2));
+      return;
+    }
+    if (event.key === ']') {
+      event.preventDefault();
+      setSize((s) => Math.min(28, s + 2));
       return;
     }
     const point = keyboardPoint ?? { x: .5, y: .5 };
@@ -183,24 +243,14 @@ export function DesignEditor({
   }
 
   function download() {
-    composite().toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'maeum-city-artwork.png';
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    });
+    exportCanvasPng(composite(), 'maeum-city-artwork.png');
   }
 
   function finish() {
     onDone({
       palette: artwork.colors,
       pattern: artwork.composition ? `studio:${artwork.composition.motif}:${artwork.composition.seed}:${artwork.composition.density}` : 'studio:manual',
-      dataUrl: hasArt ? composite().toDataURL('image/webp', .78) : '',
+      dataUrl: hasArt ? canvasToCompactDataUrl(composite(), .78) : '',
       reason: caption.trim() || undefined,
     });
   }
@@ -260,6 +310,7 @@ export function DesignEditor({
               <canvas ref={ink} width={width} height={height} className="studio-ink" tabIndex={0} aria-label="작품 그리기"
                 aria-describedby="studio-drawing-help"
                 onPointerDown={start} onPointerMove={move} onPointerUp={(event) => finishStroke(event, true)}
+                onPointerCancel={(event) => finishStroke(event, false)}
                 onLostPointerCapture={(event) => finishStroke(event, false)}
                 onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) setKeyboardPoint({ x: .5, y: .5 }); }}
                 onBlur={() => setKeyboardPoint(null)} onKeyDown={keyDraw} />
@@ -269,11 +320,24 @@ export function DesignEditor({
           </div>
           <p id="studio-drawing-help" className="sr-only">방향키로 위치를 옮기고 Enter로 현재 도구를 적용합니다. Ctrl 또는 Command와 Z로 되돌립니다.</p>
           <div className="studio-toolbar studio-status">
-            <label>굵기 <input type="range" min={2} max={28} value={size} onChange={(event) => setSize(Number(event.target.value))} /> <output>{size}</output></label>
+            <label className="studio-size-label">
+              굵기
+              <span
+                className={`studio-brush-dot${tool === 'eraser' ? ' is-eraser' : ''}`}
+                aria-hidden="true"
+                style={{
+                  width: `${Math.max(6, Math.min(26, size))}px`,
+                  height: `${Math.max(6, Math.min(26, size))}px`,
+                  backgroundColor: tool === 'eraser' ? 'transparent' : (play ? CRAYONS[crayon][1] : artwork.colors[slot]),
+                }}
+              />
+              <input type="range" min={2} max={28} value={size} onChange={(event) => setSize(Number(event.target.value))} />
+              <output>{size}</output>
+            </label>
             <button type="button" className="studio-button" disabled={!state.past.length} onClick={undo}>되돌리기</button>
             <button type="button" className="studio-button" disabled={!state.future.length} onClick={redo}>다시 실행</button>
-            {!play && <button type="button" className="studio-button" disabled={!artwork.marks.length}
-              onClick={() => commit({ ...artwork, marks: [] })}>손그림 지우기</button>}
+            <button type="button" className="studio-button" disabled={!artwork.marks.length}
+              onClick={() => commit({ ...artwork, marks: [] })}>{play ? '다 지우기' : '손그림 지우기'}</button>
           </div>
           {tool === 'text' && (
             <label className="studio-text">넣을 문구 <input maxLength={28} value={text}
